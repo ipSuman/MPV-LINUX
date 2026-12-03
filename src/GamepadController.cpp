@@ -159,7 +159,13 @@ void GamepadController::openFirstDevice() {
         m_reconnectTimer.start();
         m_timer.setInterval(250);
     }
-    emit deviceChanged(m_deviceName.isEmpty() ? QStringLiteral("No controller connected") : m_deviceName);
+    const QString currentState = m_deviceName.isEmpty()
+        ? QStringLiteral("No controller connected") : m_deviceName;
+    if (!m_hasReportedDeviceState || currentState != m_reportedDeviceState) {
+        m_reportedDeviceState = currentState;
+        m_hasReportedDeviceState = true;
+        emit deviceChanged(currentState);
+    }
 }
 
 void GamepadController::closeDevice() {
@@ -170,7 +176,12 @@ void GamepadController::closeDevice() {
     m_deviceName.clear();
     m_axisDown.clear();
     m_timer.setInterval(250);
-    emit deviceChanged(QStringLiteral("No controller connected"));
+    const QString disconnectedState = QStringLiteral("No controller connected");
+    if (!m_hasReportedDeviceState || m_reportedDeviceState != disconnectedState) {
+        m_reportedDeviceState = disconnectedState;
+        m_hasReportedDeviceState = true;
+        emit deviceChanged(disconnectedState);
+    }
 }
 
 QString GamepadController::inputLabel(const QString& input) const {
