@@ -384,7 +384,7 @@ MainWindow::MainWindow(const QString& mediaPath, QWidget* parent)
         else if (action == "frame_forward") stepFrame(true);
         else if (action == "speed_up") increasePlaybackSpeed();
         else if (action == "speed_down") decreasePlaybackSpeed();
-        else if (action == "reset_speed") { setPropertyDouble("speed", 1.0); if (m_runtimeLogger) m_runtimeLogger->append(QStringLiteral("PLAYBACK SPEED: reset to 1.00x (gamepad)")); }
+        else if (action == "reset_speed") { setPropertyDouble("speed", 1.0); showPlaybackOsd(QStringLiteral("Speed 1.00x")); if (m_runtimeLogger) m_runtimeLogger->append(QStringLiteral("PLAYBACK SPEED: reset to 1.00x (gamepad)")); }
         else if (action == "subtitles") cycleSubtitles();
         else if (action == "loop_start") setAbLoopStart();
         else if (action == "loop_end") setAbLoopEnd();
@@ -424,6 +424,7 @@ MainWindow::MainWindow(const QString& mediaPath, QWidget* parent)
     m_resetSpeedShortcut->setAutoRepeat(false);
     connect(m_resetSpeedShortcut, &QShortcut::activated, this, [this] {
         setPropertyDouble("speed", 1.0);
+        showPlaybackOsd(QStringLiteral("Speed 1.00x"));
         if (m_runtimeLogger) m_runtimeLogger->append(QStringLiteral("PLAYBACK SPEED: reset to 1.00x (shortcut 1)"));
     });
 
@@ -3553,6 +3554,7 @@ void MainWindow::increasePlaybackSpeed() {
     const double base = std::isfinite(current) ? current : 1.0;
     const double next = std::clamp(std::round((base + m_speedJump) * 20.0) / 20.0, 0.25, 3.0);
     setPropertyDouble("speed", next);
+    showPlaybackOsd(QStringLiteral("Speed %1x").arg(next, 0, 'f', 2));
     if (m_runtimeLogger) {
         m_runtimeLogger->append(
             QStringLiteral("PLAYBACK SPEED: %1x").arg(next, 0, 'f', 2));
@@ -3564,6 +3566,7 @@ void MainWindow::decreasePlaybackSpeed() {
     const double base = std::isfinite(current) ? current : 1.0;
     const double next = std::clamp(std::round((base - m_speedJump) * 20.0) / 20.0, 0.25, 3.0);
     setPropertyDouble("speed", next);
+    showPlaybackOsd(QStringLiteral("Speed %1x").arg(next, 0, 'f', 2));
     if (m_runtimeLogger) {
         m_runtimeLogger->append(
             QStringLiteral("PLAYBACK SPEED: %1x").arg(next, 0, 'f', 2));
@@ -3615,6 +3618,7 @@ void MainWindow::showSpeedMenu() {
         if (!item) return;
         const double speed = item->data(Qt::UserRole).toDouble();
         setPropertyDouble("speed", speed);
+        showPlaybackOsd(QStringLiteral("Speed %1x").arg(speed, 0, 'f', 2));
         if (m_runtimeLogger) {
             m_runtimeLogger->append(
                 QStringLiteral("PLAYBACK SPEED: %1x").arg(speed, 0, 'f', 2));
@@ -4564,6 +4568,7 @@ void MainWindow::keyPressEvent(QKeyEvent* event) {
     if (!event->isAutoRepeat() && event->key() == Qt::Key_1 &&
         event->modifiers() == Qt::NoModifier) {
         setPropertyDouble("speed", 1.0);
+        showPlaybackOsd(QStringLiteral("Speed 1.00x"));
         if (m_runtimeLogger) m_runtimeLogger->append(QStringLiteral("PLAYBACK SPEED: reset to 1.00x (key 1)"));
         event->accept();
         return;
@@ -4579,6 +4584,7 @@ void MainWindow::keyPressEvent(QKeyEvent* event) {
             m_holdSpeedActive = true;
             m_holdSpeedKeyCode = event->key();
             setPropertyDouble("speed", 2.0);
+            showPlaybackOsd(QStringLiteral("Speed 2.00x"));
             if (m_runtimeLogger) m_runtimeLogger->append(QStringLiteral("PLAYBACK SPEED HOLD: 2.00x"));
         }
         event->accept();
@@ -4623,6 +4629,7 @@ void MainWindow::restoreHoldSpeed() {
     m_holdSpeedActive = false;
     m_holdSpeedKeyCode = Qt::Key_unknown;
     setPropertyDouble("speed", restoreSpeed);
+    showPlaybackOsd(QStringLiteral("Speed %1x").arg(restoreSpeed, 0, 'f', 2));
     if (m_runtimeLogger) {
         m_runtimeLogger->append(QStringLiteral("PLAYBACK SPEED HOLD: restored %1x").arg(restoreSpeed, 0, 'f', 2));
     }
