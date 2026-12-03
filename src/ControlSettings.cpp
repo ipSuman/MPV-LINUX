@@ -53,9 +53,13 @@ void ControlSettings::load() {
     LOAD_KEY(zoomResetKey, "controls/zoomReset");
     LOAD_KEY(frameBackKey, "controls/frameBack");
     LOAD_KEY(frameForwardKey, "controls/frameForward");
+    LOAD_KEY(playlistPreviousKey, "controls/playlistPrevious");
+    LOAD_KEY(playlistNextKey, "controls/playlistNext");
     LOAD_KEY(switchSubtitlesKey, "controls/switchSubtitles");
     LOAD_KEY(subtitlePosUpKey, "controls/subtitlePosUp");
     LOAD_KEY(subtitlePosDownKey, "controls/subtitlePosDown");
+    if (subtitlePosUpKey == QKeySequence(Qt::ControlModifier | Qt::Key_Up)) subtitlePosUpKey = QKeySequence(Qt::ShiftModifier | Qt::Key_Up);
+    if (subtitlePosDownKey == QKeySequence(Qt::ControlModifier | Qt::Key_Down)) subtitlePosDownKey = QKeySequence(Qt::ShiftModifier | Qt::Key_Down);
     LOAD_KEY(subtitleSizeUpKey, "controls/subtitleSizeUp");
     LOAD_KEY(subtitleSizeDownKey, "controls/subtitleSizeDown");
     LOAD_KEY(captureScreenshotKey, "controls/captureScreenshot");
@@ -108,6 +112,8 @@ bool ControlSettings::saveToFile(const QString& filePath) const {
     SAVE_PROFILE_KEY(zoomResetKey, "controls/zoomReset");
     SAVE_PROFILE_KEY(frameBackKey, "controls/frameBack");
     SAVE_PROFILE_KEY(frameForwardKey, "controls/frameForward");
+    SAVE_PROFILE_KEY(playlistPreviousKey, "controls/playlistPrevious");
+    SAVE_PROFILE_KEY(playlistNextKey, "controls/playlistNext");
     SAVE_PROFILE_KEY(switchSubtitlesKey, "controls/switchSubtitles");
     SAVE_PROFILE_KEY(subtitlePosUpKey, "controls/subtitlePosUp");
     SAVE_PROFILE_KEY(subtitlePosDownKey, "controls/subtitlePosDown");
@@ -162,9 +168,13 @@ bool ControlSettings::loadFromFile(const QString& filePath) {
     LOAD_PROFILE_KEY(zoomResetKey, "controls/zoomReset");
     LOAD_PROFILE_KEY(frameBackKey, "controls/frameBack");
     LOAD_PROFILE_KEY(frameForwardKey, "controls/frameForward");
+    LOAD_PROFILE_KEY(playlistPreviousKey, "controls/playlistPrevious");
+    LOAD_PROFILE_KEY(playlistNextKey, "controls/playlistNext");
     LOAD_PROFILE_KEY(switchSubtitlesKey, "controls/switchSubtitles");
     LOAD_PROFILE_KEY(subtitlePosUpKey, "controls/subtitlePosUp");
     LOAD_PROFILE_KEY(subtitlePosDownKey, "controls/subtitlePosDown");
+    if (subtitlePosUpKey == QKeySequence(Qt::ControlModifier | Qt::Key_Up)) subtitlePosUpKey = QKeySequence(Qt::ShiftModifier | Qt::Key_Up);
+    if (subtitlePosDownKey == QKeySequence(Qt::ControlModifier | Qt::Key_Down)) subtitlePosDownKey = QKeySequence(Qt::ShiftModifier | Qt::Key_Down);
     LOAD_PROFILE_KEY(subtitleSizeUpKey, "controls/subtitleSizeUp");
     LOAD_PROFILE_KEY(subtitleSizeDownKey, "controls/subtitleSizeDown");
     LOAD_PROFILE_KEY(captureScreenshotKey, "controls/captureScreenshot");
@@ -212,6 +222,8 @@ void ControlSettings::save() const {
     SAVE_KEY(zoomResetKey, "controls/zoomReset");
     SAVE_KEY(frameBackKey, "controls/frameBack");
     SAVE_KEY(frameForwardKey, "controls/frameForward");
+    SAVE_KEY(playlistPreviousKey, "controls/playlistPrevious");
+    SAVE_KEY(playlistNextKey, "controls/playlistNext");
     SAVE_KEY(switchSubtitlesKey, "controls/switchSubtitles");
     SAVE_KEY(subtitlePosUpKey, "controls/subtitlePosUp");
     SAVE_KEY(subtitlePosDownKey, "controls/subtitlePosDown");
