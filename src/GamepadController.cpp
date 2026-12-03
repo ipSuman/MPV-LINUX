@@ -86,6 +86,14 @@ void GamepadController::setEnabled(bool enabled) {
 
 void GamepadController::setBinding(const QString& action, const QString& input) {
     if (!kActions.contains(action)) return;
+    // A physical input must have exactly one action. Otherwise one press can
+    // dispatch multiple dialogs/actions and the last one appears to win.
+    if (!input.isEmpty()) {
+        for (auto it = m_bindings.begin(); it != m_bindings.end(); ++it) {
+            if (it.key() != action && it.value() == input)
+                it.value().clear();
+        }
+    }
     if (input.isEmpty()) m_bindings.remove(action); else m_bindings[action] = input;
     QSettings settings(QStringLiteral("REX Player"), QStringLiteral("REX Player"));
     QVariantMap saved;
@@ -175,6 +183,8 @@ void GamepadController::closeDevice() {
     m_joystick = nullptr;
     m_deviceName.clear();
     m_axisDown.clear();
+    m_pressedInputs.clear();
+    m_hatDown.clear();
     m_timer.setInterval(250);
     const QString disconnectedState = QStringLiteral("No controller connected");
     if (!m_hasReportedDeviceState || m_reportedDeviceState != disconnectedState) {
@@ -222,8 +232,16 @@ void GamepadController::handleInput(const QString& input) {
         return;
     }
     if (!m_enabled) return;
-    for (auto it = m_bindings.cbegin(); it != m_bindings.cend(); ++it)
-        if (it.value() == input) emit actionTriggered(it.key());
+    QString matchedAction;
+    for (auto it = m_bindings.cbegin(); it != m_bindings.cend(); ++it) {
+        if (it.value() != input) continue;
+        if (!matchedAction.isEmpty()) {
+            emit statusMessage(QStringLiteral("Gamepad input %1 is assigned more than once; please remap it.").arg(input));
+            return;
+        }
+        matchedAction = it.key();
+    }
+    if (!matchedAction.isEmpty()) emit actionTriggered(matchedAction);
 }
 
 void GamepadController::poll() {
@@ -240,11 +258,37 @@ void GamepadController::poll() {
                 openFirstDevice();
             }
         } else if (event.type == SDL_CONTROLLERBUTTONDOWN) {
-            handleInput(QStringLiteral("gc:%1").arg(static_cast<int>(event.cbutton.button)));
+            const QString input = QStringLiteral("gc:%1").arg(static_cast<int>(event.cbutton.button));
+            if (!m_pressedInputs.contains(input)) {
+                m_pressedInputs.insert(input);
+                handleInput(input);
+            }
+        } else if (event.type == SDL_CONTROLLERBUTTONUP) {
+            m_pressedInputs.remove(QStringLiteral("gc:%1").arg(static_cast<int>(event.cbutton.button)));
         } else if (event.type == SDL_JOYBUTTONDOWN) {
-            if (!m_controller) handleInput(QStringLiteral("b:%1").arg(event.jbutton.button));
-        } else if (event.type == SDL_JOYHATMOTION && event.jhat.value) {
-            handleInput(QStringLiteral("h:%1:%2").arg(event.jhat.hat).arg(event.jhat.value));
+            if (!m_controller) {
+                const QString input = QStringLiteral("b:%1").arg(event.jbutton.button);
+                if (!m_pressedInputs.contains(input)) {
+                    m_pressedInputs.insert(input);
+                    handleInput(input);
+                }
+            }
+        } else if (event.type == SDL_JOYBUTTONUP) {
+            if (!m_controller) m_pressedInputs.remove(QStringLiteral("b:%1").arg(event.jbutton.button));
+        } else if (event.type == SDL_JOYHATMOTION) {
+            const int hat = event.jhat.hat;
+            const QString previous = m_hatDown.value(hat);
+            const QString current = event.jhat.value
+                ? QStringLiteral("h:%1:%2").arg(hat).arg(event.jhat.value) : QString();
+            if (previous != current) {
+                if (!previous.isEmpty()) m_pressedInputs.remove(previous);
+                if (!current.isEmpty()) {
+                    m_pressedInputs.insert(current);
+                    handleInput(current);
+                }
+                if (current.isEmpty()) m_hatDown.remove(hat);
+                else m_hatDown.insert(hat, current);
+            }
         } else if (event.type == SDL_JOYAXISMOTION) {
             const int value = event.jaxis.value;
             const QString base = QStringLiteral("a:%1").arg(event.jaxis.axis);
