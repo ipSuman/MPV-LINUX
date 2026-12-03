@@ -406,7 +406,7 @@ MainWindow::MainWindow(const QString& mediaPath, QWidget* parent)
         else if (action == "crop") showCropDialog();
         else if (action == "video_info") toggleControls();
         else if (action == "exit") close();
-    });
+    }, Qt::QueuedConnection);
     connect(m_gamepadController, &GamepadController::deviceChanged, this, [this](const QString& name) {
         if (m_runtimeLogger) m_runtimeLogger->append(QStringLiteral("GAMEPAD: %1").arg(name));
     });
