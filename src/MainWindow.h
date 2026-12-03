@@ -116,6 +116,8 @@ private:
     static void mpvWakeupCallback(void* context);
     void buildUi();
     void loadFile(const QString& path);
+    bool loadPlaylistFile(const QString& path, bool reportErrors = false);
+    void updateMissingPlaylistItems();
     void addToPlaylist(const QString& path);
     void removePlaylistItem(int index);
     void playPlaylistIndex(int index, bool promptResume = true);
@@ -242,6 +244,8 @@ private:
     double m_abLoopStart = -1.0;
     double m_abLoopEnd = -1.0;
     bool m_showRemainingTime = false;
+    bool m_showFullscreenTitleBar = true;
+    qint64 m_lastPlaylistMissingCheckMs = 0;
     bool m_timerBesideProgress = false;
     bool m_mainPanelIcons = true;
     int m_mainPanelIconSize = 20;
