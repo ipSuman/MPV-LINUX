@@ -42,8 +42,12 @@ GamepadController::GamepadController(QObject* parent) : QObject(parent) {
     for (auto it = saved.cbegin(); it != saved.cend(); ++it)
         m_bindings.insert(it.key(), it.value().toString());
     if (!hasSavedBindings) resetBindings();
-    m_timer.setInterval(8);
+    m_timer.setInterval(250);
     connect(&m_timer, &QTimer::timeout, this, &GamepadController::poll);
+    m_reconnectTimer.setInterval(1000);
+    connect(&m_reconnectTimer, &QTimer::timeout, this, [this] {
+        if (m_enabled && !m_joystick) openFirstDevice();
+    });
     if (m_enabled && m_sdlReady) {
         openFirstDevice();
         m_timer.start();
@@ -52,6 +56,7 @@ GamepadController::GamepadController(QObject* parent) : QObject(parent) {
 
 GamepadController::~GamepadController() {
     m_timer.stop();
+    m_reconnectTimer.stop();
     closeDevice();
     if (m_sdlReady) SDL_QuitSubSystem(SDL_INIT_GAMECONTROLLER | SDL_INIT_JOYSTICK | SDL_INIT_EVENTS);
 }
@@ -72,6 +77,7 @@ void GamepadController::setEnabled(bool enabled) {
         m_timer.start();
     } else {
         m_timer.stop();
+        m_reconnectTimer.stop();
         closeDevice();
     }
     emit statusMessage(m_sdlReady ? (m_enabled ? QStringLiteral("Gamepad support enabled") : QStringLiteral("Gamepad support disabled"))
@@ -146,6 +152,13 @@ void GamepadController::openFirstDevice() {
             }
         }
     }
+    if (m_joystick) {
+        m_reconnectTimer.stop();
+        m_timer.setInterval(16);
+    } else {
+        m_reconnectTimer.start();
+        m_timer.setInterval(250);
+    }
     emit deviceChanged(m_deviceName.isEmpty() ? QStringLiteral("No controller connected") : m_deviceName);
 }
 
@@ -156,6 +169,7 @@ void GamepadController::closeDevice() {
     m_joystick = nullptr;
     m_deviceName.clear();
     m_axisDown.clear();
+    m_timer.setInterval(250);
     emit deviceChanged(QStringLiteral("No controller connected"));
 }
 
@@ -233,5 +247,4 @@ void GamepadController::poll() {
             m_axisDown[negative] = neg;
         }
     }
-    if (!m_joystick && m_enabled) openFirstDevice();
 }
