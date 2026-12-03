@@ -366,6 +366,8 @@ MainWindow::MainWindow(const QString& mediaPath, QWidget* parent)
     buildUi();
     m_gamepadController = new GamepadController(this);
     connect(m_gamepadController, &GamepadController::actionTriggered, this, [this](const QString& action) {
+        if (m_runtimeLogger)
+            m_runtimeLogger->append(QStringLiteral("GAMEPAD: action triggered=%1").arg(action));
         if (action == "play_pause") togglePause();
         else if (action == "stop") stopPlayback();
         else if (action == "previous") playPrevious();
