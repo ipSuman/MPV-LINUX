@@ -454,6 +454,18 @@ MainWindow::MainWindow(const QString& mediaPath, QWidget* parent)
     connect(keypadEnterFullscreenShortcut, &QShortcut::activated, this, &MainWindow::toggleFullscreen);
 
     m_fullscreenHideTimer.setSingleShot(true);
+    m_fullscreenTitleBarHideTimer.setSingleShot(true);
+    m_fullscreenTitleBarHideTimer.setInterval(900);
+    connect(&m_fullscreenTitleBarHideTimer, &QTimer::timeout, this, [this] {
+        if (!isFullScreen() || !m_fullscreenTitleBar || !m_rootWidget) {
+            if (m_fullscreenTitleBar) m_fullscreenTitleBar->hide();
+            return;
+        }
+        const QPoint cursorPos = m_rootWidget->mapFromGlobal(QCursor::pos());
+        const QRect titleArea(0, 0, m_rootWidget->width(), m_fullscreenTitleBar->height());
+        if (titleArea.contains(cursorPos)) m_fullscreenTitleBarHideTimer.start(500);
+        else m_fullscreenTitleBar->hide();
+    });
     m_fullscreenHideTimer.setInterval(2500);
     connect(&m_fullscreenHideTimer, &QTimer::timeout, this, [this] {
         if (!isFullScreen() || !m_videoWidget) return;
@@ -593,6 +605,65 @@ void MainWindow::buildUi() {
     m_videoWidget->setMinimumSize(320, 180);
     m_videoWidget->installEventFilter(this);
     layout->addWidget(m_videoWidget, 1);
+
+    // Fullscreen title-bar overlay: it sits above the video without taking
+    // space from the playback viewport.
+    m_fullscreenTitleBar = new QWidget(root);
+    m_fullscreenTitleBar->setObjectName(QStringLiteral("fullscreenTitleBar"));
+    m_fullscreenTitleBar->setMouseTracking(true);
+    m_fullscreenTitleBar->setFixedHeight(42);
+    m_fullscreenTitleBar->setStyleSheet(QStringLiteral(
+        "QWidget#fullscreenTitleBar{background:rgba(20,20,20,225);}"
+        "QLabel{color:#f2f2f2;font-weight:600;padding-left:12px;}"
+        "QToolButton{color:#f2f2f2;background:transparent;border:0;"
+        "font-size:17px;min-width:42px;min-height:32px;}"
+        "QToolButton:hover{background:#444;border-radius:4px;}"
+        "QToolButton#fullscreenCloseButton:hover{background:#c42b1c;}"));
+    auto* titleBarLayout = new QHBoxLayout(m_fullscreenTitleBar);
+    titleBarLayout->setContentsMargins(8, 4, 8, 4);
+    titleBarLayout->setSpacing(4);
+
+    m_fullscreenTitleLabel = new QLabel(windowTitle(), m_fullscreenTitleBar);
+    m_fullscreenTitleBar->installEventFilter(this);
+    m_fullscreenTitleLabel->setMouseTracking(true);
+    m_fullscreenTitleLabel->installEventFilter(this);
+    connect(this, &QWidget::windowTitleChanged,
+            m_fullscreenTitleLabel, &QLabel::setText);
+    titleBarLayout->addWidget(m_fullscreenTitleLabel, 1);
+
+    m_fullscreenMinimizeButton = new QToolButton(m_fullscreenTitleBar);
+    m_fullscreenMinimizeButton->setText(QStringLiteral("—"));
+    m_fullscreenMinimizeButton->setToolTip(QStringLiteral("Minimize"));
+    m_fullscreenMinimizeButton->setAutoRaise(true);
+    m_fullscreenMinimizeButton->setMouseTracking(true);
+    m_fullscreenMinimizeButton->installEventFilter(this);
+    connect(m_fullscreenMinimizeButton, &QToolButton::clicked,
+            this, &QWidget::showMinimized);
+    titleBarLayout->addWidget(m_fullscreenMinimizeButton);
+
+    m_fullscreenRestoreButton = new QToolButton(m_fullscreenTitleBar);
+    m_fullscreenRestoreButton->setText(QStringLiteral("□"));
+    m_fullscreenRestoreButton->setToolTip(QStringLiteral("Restore window"));
+    m_fullscreenRestoreButton->setAutoRaise(true);
+    m_fullscreenRestoreButton->setMouseTracking(true);
+    m_fullscreenRestoreButton->installEventFilter(this);
+    connect(m_fullscreenRestoreButton, &QToolButton::clicked,
+            this, &MainWindow::toggleFullscreen);
+    titleBarLayout->addWidget(m_fullscreenRestoreButton);
+
+    m_fullscreenCloseButton = new QToolButton(m_fullscreenTitleBar);
+    m_fullscreenCloseButton->setObjectName(QStringLiteral("fullscreenCloseButton"));
+    m_fullscreenCloseButton->setText(QStringLiteral("×"));
+    m_fullscreenCloseButton->setToolTip(QStringLiteral("Close"));
+    m_fullscreenCloseButton->setAutoRaise(true);
+    m_fullscreenCloseButton->setMouseTracking(true);
+    m_fullscreenCloseButton->installEventFilter(this);
+    connect(m_fullscreenCloseButton, &QToolButton::clicked,
+            this, &QWidget::close);
+    titleBarLayout->addWidget(m_fullscreenCloseButton);
+
+    m_fullscreenTitleBar->setGeometry(0, 0, root->width(), 42);
+    m_fullscreenTitleBar->hide();
 
     m_controls = new QWidget(root);
     m_controls->setObjectName(QStringLiteral("controls"));
@@ -4500,6 +4571,20 @@ bool MainWindow::eventFilter(QObject* watched, QEvent* event) {
         return true;
     }
 
+    if (watched == m_fullscreenTitleBar || watched == m_fullscreenTitleLabel ||
+        watched == m_fullscreenMinimizeButton || watched == m_fullscreenRestoreButton ||
+        watched == m_fullscreenCloseButton) {
+        if (isFullScreen() &&
+            (event->type() == QEvent::Enter || event->type() == QEvent::MouseMove)) {
+            m_fullscreenTitleBar->show();
+            m_fullscreenTitleBar->raise();
+            m_fullscreenTitleBarHideTimer.start();
+        } else if (isFullScreen() && event->type() == QEvent::Leave) {
+            m_fullscreenTitleBarHideTimer.start();
+        }
+        return QMainWindow::eventFilter(watched, event);
+    }
+
     if (watched == m_videoWidget) {
         if (event->type() == QEvent::Enter || event->type() == QEvent::MouseMove) {
             m_videoWidget->setCursor(Qt::ArrowCursor);
@@ -4511,6 +4596,14 @@ bool MainWindow::eventFilter(QObject* watched, QEvent* event) {
         if (event->type() == QEvent::MouseMove && isFullScreen()) {
             setControlsVisible(true);
             m_fullscreenHideTimer.start();
+            const auto* mouseEvent = static_cast<QMouseEvent*>(event);
+            if (mouseEvent->position().y() <= 48 && m_fullscreenTitleBar) {
+                m_fullscreenTitleBar->show();
+                m_fullscreenTitleBar->raise();
+                m_fullscreenTitleBarHideTimer.start();
+            } else if (m_fullscreenTitleBar && m_fullscreenTitleBar->isVisible()) {
+                m_fullscreenTitleBarHideTimer.start();
+            }
         }
     }
 
@@ -4742,6 +4835,8 @@ void MainWindow::toggleControls() {
 void MainWindow::toggleFullscreen() {
     if (isFullScreen()) {
         m_fullscreenHideTimer.stop();
+        m_fullscreenTitleBarHideTimer.stop();
+        if (m_fullscreenTitleBar) m_fullscreenTitleBar->hide();
         if (m_rootWidget && m_controls) {
             setControlsVisible(true);
             m_controls->setParent(m_rootWidget);
@@ -4752,10 +4847,12 @@ void MainWindow::toggleFullscreen() {
             }
         }
         if (m_playlistDock) m_playlistDock->setVisible(m_playlistWasVisibleBeforeFullscreen);
-        showNormal();
+        if (m_wasMaximizedBeforeFullscreen) showMaximized();
+        else showNormal();
         return;
     }
 
+    m_wasMaximizedBeforeFullscreen = isMaximized();
     m_playlistWasVisibleBeforeFullscreen = m_playlistDock && m_playlistDock->isVisible();
     if (m_playlistDock) m_playlistDock->hide();
 
@@ -4772,6 +4869,11 @@ void MainWindow::toggleFullscreen() {
     }
     setControlsVisible(false);
     showFullScreen();
+    if (m_fullscreenTitleBar && m_rootWidget) {
+        m_fullscreenTitleBar->setGeometry(0, 0, m_rootWidget->width(),
+                                           m_fullscreenTitleBar->height());
+        m_fullscreenTitleBar->hide();
+    }
     if (m_rootWidget && m_controls) {
         m_controls->setGeometry(0, std::max(0, m_rootWidget->height() - m_controls->sizeHint().height()),
                                  m_rootWidget->width(), m_controls->sizeHint().height());
@@ -4790,6 +4892,11 @@ void MainWindow::togglePlaylist() {
 }
 void MainWindow::resizeEvent(QResizeEvent* event) {
     QMainWindow::resizeEvent(event);
+    if (isFullScreen() && m_rootWidget && m_fullscreenTitleBar) {
+        m_fullscreenTitleBar->setGeometry(0, 0, m_rootWidget->width(),
+                                           m_fullscreenTitleBar->height());
+        if (m_fullscreenTitleBar->isVisible()) m_fullscreenTitleBar->raise();
+    }
     if (isFullScreen() && m_rootWidget && m_controls && m_controls->parentWidget() == m_rootWidget) {
         const int height = m_controls->sizeHint().height();
         m_controls->setGeometry(0, std::max(0, m_rootWidget->height() - height),
