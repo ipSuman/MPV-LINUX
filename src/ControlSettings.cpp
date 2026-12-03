@@ -23,6 +23,7 @@ void ControlSettings::load() {
     verboseLogging = settings.value(QStringLiteral("controls/verboseLogging"), verboseLogging).toBool();
     showVolumeOsd = settings.value(QStringLiteral("controls/showVolumeOsd"), showVolumeOsd).toBool();
     showSeekOsd = settings.value(QStringLiteral("controls/showSeekOsd"), showSeekOsd).toBool();
+    showFullscreenTitleBar = settings.value(QStringLiteral("controls/showFullscreenTitleBar"), showFullscreenTitleBar).toBool();
     returnFocusToVideoAfterMouseAction = settings.value(QStringLiteral("controls/returnFocusToVideoAfterMouseAction"), returnFocusToVideoAfterMouseAction).toBool();
     panButton = static_cast<Qt::MouseButton>(
         settings.value(QStringLiteral("controls/panButton"), static_cast<int>(panButton)).toInt());
@@ -98,6 +99,7 @@ bool ControlSettings::saveToFile(const QString& filePath) const {
     settings.setValue(QStringLiteral("controls/verboseLogging"), verboseLogging);
     settings.setValue(QStringLiteral("controls/showVolumeOsd"), showVolumeOsd);
     settings.setValue(QStringLiteral("controls/showSeekOsd"), showSeekOsd);
+    settings.setValue(QStringLiteral("controls/showFullscreenTitleBar"), showFullscreenTitleBar);
     settings.setValue(QStringLiteral("controls/returnFocusToVideoAfterMouseAction"), returnFocusToVideoAfterMouseAction);
     settings.setValue(QStringLiteral("controls/panButton"), static_cast<int>(panButton));
     settings.setValue(QStringLiteral("controls/doubleClickButton"), static_cast<int>(doubleClickButton));
@@ -150,6 +152,7 @@ bool ControlSettings::loadFromFile(const QString& filePath) {
     verboseLogging = settings.value(QStringLiteral("controls/verboseLogging"), verboseLogging).toBool();
     showVolumeOsd = settings.value(QStringLiteral("controls/showVolumeOsd"), showVolumeOsd).toBool();
     showSeekOsd = settings.value(QStringLiteral("controls/showSeekOsd"), showSeekOsd).toBool();
+    showFullscreenTitleBar = settings.value(QStringLiteral("controls/showFullscreenTitleBar"), showFullscreenTitleBar).toBool();
     panButton = static_cast<Qt::MouseButton>(settings.value(QStringLiteral("controls/panButton"), static_cast<int>(panButton)).toInt());
     doubleClickButton = static_cast<Qt::MouseButton>(settings.value(QStringLiteral("controls/doubleClickButton"), static_cast<int>(doubleClickButton)).toInt());
     seekDurationSeconds = std::clamp(settings.value(QStringLiteral("controls/seekDurationSeconds"), seekDurationSeconds).toInt(), 5, 7200);
@@ -211,6 +214,7 @@ void ControlSettings::save() const {
     settings.setValue(QStringLiteral("controls/verboseLogging"), verboseLogging);
     settings.setValue(QStringLiteral("controls/showVolumeOsd"), showVolumeOsd);
     settings.setValue(QStringLiteral("controls/showSeekOsd"), showSeekOsd);
+    settings.setValue(QStringLiteral("controls/showFullscreenTitleBar"), showFullscreenTitleBar);
     settings.setValue(QStringLiteral("controls/panButton"), static_cast<int>(panButton));
     settings.setValue(QStringLiteral("controls/doubleClickButton"), static_cast<int>(doubleClickButton));
 
