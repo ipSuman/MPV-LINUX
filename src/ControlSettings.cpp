@@ -58,6 +58,11 @@ void ControlSettings::load() {
     LOAD_KEY(playPreviousKey, "controls/playPrevious");
     LOAD_KEY(subtitlePosUpKey, "controls/subtitlePosUp");
     LOAD_KEY(subtitlePosDownKey, "controls/subtitlePosDown");
+    // Migrate the former built-in Ctrl+Arrow subtitle defaults to Shift+Arrow.
+    if (subtitlePosUpKey == QKeySequence(Qt::ControlModifier | Qt::Key_Up))
+        subtitlePosUpKey = QKeySequence(Qt::SHIFT | Qt::Key_Up);
+    if (subtitlePosDownKey == QKeySequence(Qt::ControlModifier | Qt::Key_Down))
+        subtitlePosDownKey = QKeySequence(Qt::SHIFT | Qt::Key_Down);
     LOAD_KEY(subtitleSizeUpKey, "controls/subtitleSizeUp");
     LOAD_KEY(subtitleSizeDownKey, "controls/subtitleSizeDown");
     LOAD_KEY(captureScreenshotKey, "controls/captureScreenshot");
@@ -171,6 +176,11 @@ bool ControlSettings::loadFromFile(const QString& filePath) {
     LOAD_PROFILE_KEY(playPreviousKey, "controls/playPrevious");
     LOAD_PROFILE_KEY(subtitlePosUpKey, "controls/subtitlePosUp");
     LOAD_PROFILE_KEY(subtitlePosDownKey, "controls/subtitlePosDown");
+    // Keep imported profiles created before the shortcut change usable.
+    if (subtitlePosUpKey == QKeySequence(Qt::ControlModifier | Qt::Key_Up))
+        subtitlePosUpKey = QKeySequence(Qt::SHIFT | Qt::Key_Up);
+    if (subtitlePosDownKey == QKeySequence(Qt::ControlModifier | Qt::Key_Down))
+        subtitlePosDownKey = QKeySequence(Qt::SHIFT | Qt::Key_Down);
     LOAD_PROFILE_KEY(subtitleSizeUpKey, "controls/subtitleSizeUp");
     LOAD_PROFILE_KEY(subtitleSizeDownKey, "controls/subtitleSizeDown");
     LOAD_PROFILE_KEY(captureScreenshotKey, "controls/captureScreenshot");
