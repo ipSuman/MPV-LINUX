@@ -989,7 +989,7 @@ void MainWindow::buildUi() {
             content->setAlignment(Qt::AlignTop | Qt::AlignLeft);
             content->setText(QStringLiteral(
                 "<h2>REX Player v.%1 — Current</h2>"
-                "<p><b>New in v.8.0.2:</b></p>"
+                "<p><b>New in v.9.0.2:</b></p>"
                 "<ul>"
                 "<li>🎮 <b>Configurable gamepad controls</b> with button, D-pad and stick mapping for playback, seeking, volume, subtitles, video transforms and display tools.</li>"
                 "<li>🚪 <b>Gamepad Exit action</b> can be mapped to a controller button and closes REX Player cleanly.</li>"
@@ -1787,7 +1787,7 @@ void MainWindow::showControlsDialog() {
     connect(saveSettingsButton, &QPushButton::clicked, &dialog, [this, &dialog] {
         if (!m_controlSettings) return;
         const QString version = QCoreApplication::applicationVersion().isEmpty()
-            ? QStringLiteral("8.0.2") : QCoreApplication::applicationVersion();
+            ? QStringLiteral("9.0.2") : QCoreApplication::applicationVersion();
         const QString defaultName = QStringLiteral("RexPlayer_%1_%2.ini")
             .arg(version, QDateTime::currentDateTime().toString(QStringLiteral("yyyy-MM-dd_HH-mm-ss")));
         const QString path = QFileDialog::getSaveFileName(

@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       ref:
-        description: "Branch, tag, or commit to build (for example: main or v.8.0.2)"
+        description: "Branch, tag, or commit to build (for example: main or v.9.0.2)"
         required: true
         default: main
         type: string
