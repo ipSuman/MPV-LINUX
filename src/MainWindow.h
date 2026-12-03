@@ -106,6 +106,7 @@ private slots:
     void increaseSubtitleSize();
     void decreaseSubtitleSize();
     void cycleSubtitles();
+    void cycleAudioTrack();
     void increaseSubtitlePosition();
     void decreaseSubtitlePosition();
 
@@ -286,6 +287,7 @@ private:
     QKeySequence m_frameBackKey = QKeySequence(Qt::Key_Comma);
     QKeySequence m_frameForwardKey = QKeySequence(Qt::Key_Period);
     QKeySequence m_switchSubtitlesKey = QKeySequence(Qt::Key_S);
+    QKeySequence m_switchAudioTrackKey = QKeySequence(Qt::Key_D);
     QKeySequence m_playNextKey = QKeySequence(Qt::ControlModifier | Qt::Key_Up);
     QKeySequence m_playPreviousKey = QKeySequence(Qt::ControlModifier | Qt::Key_Down);
     QKeySequence m_subtitlePosUpKey = QKeySequence(Qt::SHIFT | Qt::Key_Up);

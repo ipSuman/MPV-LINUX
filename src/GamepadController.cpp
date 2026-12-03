@@ -22,7 +22,7 @@ const QStringList kActions = {
     QStringLiteral("zoom_reset"), QStringLiteral("rotate"),
     QStringLiteral("subtitle_up"), QStringLiteral("subtitle_down"),
     QStringLiteral("subtitle_size_up"), QStringLiteral("subtitle_size_down"),
-    QStringLiteral("tracks"), QStringLiteral("equalizer"), QStringLiteral("controls"),
+    QStringLiteral("audio_track"), QStringLiteral("equalizer"), QStringLiteral("controls"),
     QStringLiteral("flip_horizontal"), QStringLiteral("flip_vertical"),
     QStringLiteral("display"), QStringLiteral("crop"), QStringLiteral("video_info"),
     QStringLiteral("exit")
@@ -42,6 +42,7 @@ GamepadController::GamepadController(QObject* parent) : QObject(parent) {
     for (auto it = saved.cbegin(); it != saved.cend(); ++it)
         m_bindings.insert(it.key(), it.value().toString());
     if (!hasSavedBindings) resetBindings();
+    m_bindings.remove(QStringLiteral("tracks")); // Retire the old track-menu mapping.
     m_timer.setInterval(250);
     connect(&m_timer, &QTimer::timeout, this, &GamepadController::poll);
     m_reconnectTimer.setInterval(1000);

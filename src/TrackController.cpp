@@ -205,3 +205,51 @@ void TrackController::cycleSubtitles() {
     log(QStringLiteral("SUBTITLE CYCLE: current=%1 next=%2 result=%3")
             .arg(currentSid).arg(nextSid).arg(result));
 }
+
+void TrackController::cycleAudioTracks() {
+    if (!m_mpv) return;
+
+    QList<int> audioIds;
+    mpv_node tracks{};
+    if (mpv_get_property(m_mpv, "track-list", MPV_FORMAT_NODE, &tracks) >= 0 &&
+        tracks.format == MPV_FORMAT_NODE_ARRAY && tracks.u.list) {
+        for (int i = 0; i < tracks.u.list->num; ++i) {
+            const mpv_node& track = tracks.u.list->values[i];
+            if (track.format != MPV_FORMAT_NODE_MAP || !track.u.list) continue;
+            const QString type =
+                MpvNodeUtils::nodeString(MpvNodeUtils::mapValue(track.u.list, "type"));
+            if (type != QStringLiteral("audio")) continue;
+            const int id =
+                MpvNodeUtils::nodeInt(MpvNodeUtils::mapValue(track.u.list, "id"));
+            if (id >= 0) audioIds.append(id);
+        }
+    }
+    mpv_free_node_contents(&tracks);
+
+    char* aidValue = nullptr;
+    QString currentAid = QStringLiteral("auto");
+    if (mpv_get_property(m_mpv, "aid", MPV_FORMAT_STRING, &aidValue) >= 0) {
+        if (aidValue) currentAid = QString::fromUtf8(aidValue);
+        mpv_free(aidValue);
+    }
+
+    QString nextAid;
+    if (currentAid == QStringLiteral("no") || currentAid == QStringLiteral("auto")) {
+        nextAid = audioIds.isEmpty()
+            ? QStringLiteral("auto")
+            : QString::number(audioIds.first());
+    } else {
+        bool ok = false;
+        const int currentId = currentAid.toInt(&ok);
+        const int nextIndex = ok ? audioIds.indexOf(currentId) + 1 : -1;
+        nextAid = (nextIndex >= 0 && nextIndex < audioIds.size())
+            ? QString::number(audioIds.at(nextIndex))
+            : QStringLiteral("auto");
+    }
+
+    const QByteArray encoded = nextAid.toUtf8();
+    const char* args[] = {"set", "aid", encoded.constData(), nullptr};
+    const int result = mpv_command_async(m_mpv, 0, args);
+    log(QStringLiteral("AUDIO TRACK CYCLE: current=%1 next=%2 result=%3")
+            .arg(currentAid, nextAid).arg(result));
+}

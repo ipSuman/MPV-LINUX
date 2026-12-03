@@ -386,6 +386,7 @@ MainWindow::MainWindow(const QString& mediaPath, QWidget* parent)
         else if (action == "speed_down") decreasePlaybackSpeed();
         else if (action == "reset_speed") { setPropertyDouble("speed", 1.0); showPlaybackOsd(QStringLiteral("Speed 1.00x")); if (m_runtimeLogger) m_runtimeLogger->append(QStringLiteral("PLAYBACK SPEED: reset to 1.00x (gamepad)")); }
         else if (action == "subtitles") cycleSubtitles();
+        else if (action == "audio_track") cycleAudioTrack();
         else if (action == "loop_start") setAbLoopStart();
         else if (action == "loop_end") setAbLoopEnd();
         else if (action == "loop_clear") clearAbLoop();
@@ -397,7 +398,6 @@ MainWindow::MainWindow(const QString& mediaPath, QWidget* parent)
         else if (action == "subtitle_down") decreaseSubtitlePosition();
         else if (action == "subtitle_size_up") increaseSubtitleSize();
         else if (action == "subtitle_size_down") decreaseSubtitleSize();
-        else if (action == "tracks") showTracksMenu();
         else if (action == "equalizer") showEqualizerDialog();
         else if (action == "controls") showControlsDialog();
         else if (action == "flip_horizontal") toggleFlipHorizontal();
@@ -1405,6 +1405,7 @@ void MainWindow::applyControlSettingsToRuntime() {
     m_frameBackKey = m_controlSettings->frameBackKey;
     m_frameForwardKey = m_controlSettings->frameForwardKey;
     m_switchSubtitlesKey = m_controlSettings->switchSubtitlesKey;
+    m_switchAudioTrackKey = m_controlSettings->switchAudioTrackKey;
     m_playNextKey = m_controlSettings->playNextKey;
     m_playPreviousKey = m_controlSettings->playPreviousKey;
     m_subtitlePosUpKey = m_controlSettings->subtitlePosUpKey;
@@ -1527,7 +1528,7 @@ void MainWindow::showGamepadDialog() {
         {"zoom_in", "Zoom in"}, {"zoom_out", "Zoom out"}, {"zoom_reset", "Reset zoom / pan"},
         {"rotate", "Rotate video"}, {"subtitle_up", "Move subtitles up"},
         {"subtitle_down", "Move subtitles down"}, {"subtitle_size_up", "Increase subtitle size"},
-        {"subtitle_size_down", "Decrease subtitle size"}, {"tracks", "Select audio / subtitle tracks"},
+        {"subtitle_size_down", "Decrease subtitle size"}, {"audio_track", "Switch audio track"},
         {"equalizer", "Open equalizer"}, {"controls", "Show / hide controls"},
         {"flip_horizontal", "Flip video horizontally"}, {"flip_vertical", "Flip video vertically"},
         {"display", "Display adjustments"}, {"crop", "Crop video"},
@@ -1939,6 +1940,7 @@ void MainWindow::showControlsDialog() {
     auto* frameBack = new QKeySequenceEdit(m_frameBackKey, &dialog);
     auto* frameForward = new QKeySequenceEdit(m_frameForwardKey, &dialog);
     auto* switchSubtitles = new QKeySequenceEdit(m_switchSubtitlesKey, &dialog);
+    auto* switchAudioTrack = new QKeySequenceEdit(m_switchAudioTrackKey, &dialog);
     auto* playNext = new QKeySequenceEdit(m_playNextKey, &dialog);
     auto* playPrevious = new QKeySequenceEdit(m_playPreviousKey, &dialog);
     auto* subtitlePosUp = new QKeySequenceEdit(m_subtitlePosUpKey, &dialog);
@@ -1956,7 +1958,7 @@ void MainWindow::showControlsDialog() {
     }
     selectData(speedJump, m_speedJump);
     auto* holdSpeed = new QKeySequenceEdit(m_holdSpeedKey, &dialog);
-    const QList<QKeySequenceEdit*> edits = {volumeUp, volumeDown, mute, seekBack, seekForward, loopA, loopB, loopClear, zoomIn, zoomOut, zoomReset, frameBack, frameForward, switchSubtitles, playNext, playPrevious, subtitlePosUp, subtitlePosDown, subtitleSizeUp, subtitleSizeDown, captureScreenshot, rotateVideo, speedUp, speedDown, holdSpeed};
+    const QList<QKeySequenceEdit*> edits = {volumeUp, volumeDown, mute, seekBack, seekForward, loopA, loopB, loopClear, zoomIn, zoomOut, zoomReset, frameBack, frameForward, switchSubtitles, switchAudioTrack, playNext, playPrevious, subtitlePosUp, subtitlePosDown, subtitleSizeUp, subtitleSizeDown, captureScreenshot, rotateVideo, speedUp, speedDown, holdSpeed};
     for (auto* edit : edits) edit->setClearButtonEnabled(false);
 
     auto addShortcut = [&keyForm, &dialog](const QString& label, QKeySequenceEdit* edit) {
@@ -1990,6 +1992,7 @@ void MainWindow::showControlsDialog() {
     addShortcut(QStringLiteral("Previous frame →"), frameBack);
     addShortcut(QStringLiteral("Next frame →"), frameForward);
     addShortcut(QStringLiteral("Switch subtitles →"), switchSubtitles);
+    addShortcut(QStringLiteral("Switch audio track →"), switchAudioTrack);
     addShortcut(QStringLiteral("Play next playlist item →"), playNext);
     addShortcut(QStringLiteral("Play previous playlist item →"), playPrevious);
     addShortcut(QStringLiteral("Lift subtitles up →"), subtitlePosUp);
@@ -2118,6 +2121,7 @@ void MainWindow::showControlsDialog() {
         m_frameBackKey = frameBack->keySequence();
         m_frameForwardKey = frameForward->keySequence();
         m_switchSubtitlesKey = switchSubtitles->keySequence();
+        m_switchAudioTrackKey = switchAudioTrack->keySequence();
         m_playNextKey = playNext->keySequence();
         m_playPreviousKey = playPrevious->keySequence();
         m_subtitlePosUpKey = subtitlePosUp->keySequence();
@@ -2167,6 +2171,7 @@ void MainWindow::showControlsDialog() {
             m_controlSettings->frameBackKey = m_frameBackKey;
             m_controlSettings->frameForwardKey = m_frameForwardKey;
             m_controlSettings->switchSubtitlesKey = m_switchSubtitlesKey;
+            m_controlSettings->switchAudioTrackKey = m_switchAudioTrackKey;
             m_controlSettings->playNextKey = m_playNextKey;
             m_controlSettings->playPreviousKey = m_playPreviousKey;
             m_controlSettings->subtitlePosUpKey = m_subtitlePosUpKey;
@@ -4254,6 +4259,10 @@ void MainWindow::cycleSubtitles() {
     if (m_trackController) m_trackController->cycleSubtitles();
 }
 
+void MainWindow::cycleAudioTrack() {
+    if (m_trackController) m_trackController->cycleAudioTracks();
+}
+
 void MainWindow::increaseSubtitleSize() { const double current = getPropertyDouble("sub-scale"); setPropertyDouble("sub-scale", std::clamp((current > 0.0 ? current : 1.0) + 0.1, 0.1, 100.0)); }
 void MainWindow::decreaseSubtitleSize() { const double current = getPropertyDouble("sub-scale"); setPropertyDouble("sub-scale", std::clamp((current > 0.0 ? current : 1.0) - 0.1, 0.1, 100.0)); }
 QString MainWindow::formatTime(double seconds) const { if (!std::isfinite(seconds) || seconds < 0) seconds = 0; const int total = static_cast<int>(seconds); const int h = total / 3600, m = (total % 3600) / 60, s = total % 60; return h > 0 ? QStringLiteral("%1:%2:%3").arg(h).arg(m,2,10,QLatin1Char('0')).arg(s,2,10,QLatin1Char('0')) : QStringLiteral("%1:%2").arg(m).arg(s,2,10,QLatin1Char('0')); }
@@ -4608,6 +4617,7 @@ void MainWindow::keyPressEvent(QKeyEvent* event) {
     if (keyMatches(event, m_subtitlePosUpKey)) { increaseSubtitlePosition(); event->accept(); return; }
     if (keyMatches(event, m_subtitlePosDownKey)) { decreaseSubtitlePosition(); event->accept(); return; }
     if (keyMatches(event, m_switchSubtitlesKey)) { cycleSubtitles(); event->accept(); return; }
+    if (keyMatches(event, m_switchAudioTrackKey)) { cycleAudioTrack(); event->accept(); return; }
 
     switch (event->key()) {
     case Qt::Key_Space: togglePause(); break;
