@@ -4332,7 +4332,7 @@ bool MainWindow::loadPlaylistFile(const QString& path, bool reportErrors) {
     // their original order in the visible playlist.
     int firstPlayable = -1;
     for (int i = 0; i < m_playlistController->count(); ++i) {
-        if (QFileInfo::isFile(m_playlistController->pathAt(i))) {
+        if (QFileInfo(m_playlistController->pathAt(i)).isFile()) {
             firstPlayable = i;
             break;
         }
@@ -4377,7 +4377,7 @@ void MainWindow::updateMissingPlaylistItems() {
     const int count = std::min(m_playlist->count(), m_playlistController->count());
     for (int i = 0; i < count; ++i) {
         const QString path = m_playlistController->pathAt(i);
-        const bool missing = !QFileInfo::isFile(path);
+        const bool missing = !QFileInfo(path).isFile();
         auto* rowWidget = m_playlist->itemWidget(m_playlist->item(i));
         if (!rowWidget) continue;
         auto* label = rowWidget->findChild<QLabel*>();
