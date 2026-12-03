@@ -1876,8 +1876,8 @@ void MainWindow::showControlsDialog() {
     addShortcut(QStringLiteral("Lift subtitles down →"), subtitlePosDown);
     addShortcut(QStringLiteral("Increase subtitle text size →"), subtitleSizeUp);
     addShortcut(QStringLiteral("Decrease subtitle text size →"), subtitleSizeDown);
-    addShortcut(QStringLiteral("C → Capture screenshot"), captureScreenshot);
-    addShortcut(QStringLiteral("R → Rotate video 90° clockwise"), rotateVideo);
+    addShortcut(QStringLiteral("Capture screenshot →"), captureScreenshot);
+    addShortcut(QStringLiteral("Rotate video 90° clockwise →"), rotateVideo);
     addShortcut(QStringLiteral("Increase playback speed →"), speedUp);
     addShortcut(QStringLiteral("Decrease playback speed →"), speedDown);
     keyForm->addRow(QStringLiteral("Speed jump →"), speedJump);
