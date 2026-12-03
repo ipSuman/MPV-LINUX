@@ -14,6 +14,7 @@ class QLabel;
 class QListWidget;
 class QListWidgetItem;
 class QPushButton;
+class QToolButton;
 class QSlider;
 class QWidget;
 class QCloseEvent;
@@ -165,6 +166,11 @@ private:
     QWidget* m_rootWidget = nullptr;
     QWidget* m_videoWidget = nullptr;
     QWidget* m_controls = nullptr;
+    QWidget* m_fullscreenTitleBar = nullptr;
+    QLabel* m_fullscreenTitleLabel = nullptr;
+    QToolButton* m_fullscreenMinimizeButton = nullptr;
+    QToolButton* m_fullscreenRestoreButton = nullptr;
+    QToolButton* m_fullscreenCloseButton = nullptr;
     QDockWidget* m_playlistDock = nullptr;
     QListWidget* m_playlist = nullptr;
     QSlider* m_seekSlider = nullptr;
@@ -298,6 +304,8 @@ private:
     int m_cropYPercent = 500;
     bool m_cropEnabled = false;
     QTimer m_fullscreenHideTimer;
+    QTimer m_fullscreenTitleBarHideTimer;
+    bool m_wasMaximizedBeforeFullscreen = false;
     QTimer m_cursorHideTimer;
     QTimer m_toastTimer;
     QTimer m_playbackOsdTimer;
