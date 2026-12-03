@@ -14,6 +14,7 @@ public:
 
     void showMenu(QWidget* anchor = nullptr, QWidget* focusTarget = nullptr);
     void cycleSubtitles();
+    void cycleAudioTracks();
 
 private:
     void log(const QString& message) const;

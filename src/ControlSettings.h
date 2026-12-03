@@ -38,6 +38,7 @@ public:
     QKeySequence frameBackKey = QKeySequence(Qt::Key_Comma);
     QKeySequence frameForwardKey = QKeySequence(Qt::Key_Period);
     QKeySequence switchSubtitlesKey = QKeySequence(Qt::Key_S);
+    QKeySequence switchAudioTrackKey = QKeySequence(Qt::Key_D);
     QKeySequence playNextKey = QKeySequence(Qt::ControlModifier | Qt::Key_Up);
     QKeySequence playPreviousKey = QKeySequence(Qt::ControlModifier | Qt::Key_Down);
     QKeySequence subtitlePosUpKey = QKeySequence(Qt::SHIFT | Qt::Key_Up);
