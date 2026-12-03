@@ -273,8 +273,10 @@ private:
     QKeySequence m_frameBackKey = QKeySequence(Qt::Key_Comma);
     QKeySequence m_frameForwardKey = QKeySequence(Qt::Key_Period);
     QKeySequence m_switchSubtitlesKey = QKeySequence(Qt::Key_S);
-    QKeySequence m_subtitlePosUpKey = QKeySequence(Qt::ControlModifier | Qt::Key_Up);
-    QKeySequence m_subtitlePosDownKey = QKeySequence(Qt::ControlModifier | Qt::Key_Down);
+    QKeySequence m_playNextKey = QKeySequence(Qt::ControlModifier | Qt::Key_Up);
+    QKeySequence m_playPreviousKey = QKeySequence(Qt::ControlModifier | Qt::Key_Down);
+    QKeySequence m_subtitlePosUpKey = QKeySequence(Qt::SHIFT | Qt::Key_Up);
+    QKeySequence m_subtitlePosDownKey = QKeySequence(Qt::SHIFT | Qt::Key_Down);
     QKeySequence m_subtitleSizeUpKey = QKeySequence(Qt::SHIFT | Qt::Key_I);
     QKeySequence m_subtitleSizeDownKey = QKeySequence(Qt::Key_I);
     QKeySequence m_captureScreenshotKey = QKeySequence(Qt::Key_C);
