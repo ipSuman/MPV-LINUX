@@ -204,16 +204,22 @@ QIcon makeMainPanelIcon(MainPanelIcon icon) {
         p.setPen(Qt::NoPen); p.drawRect(4, 5, 2, 14); p.drawPolygon(QPolygonF{QPointF(19,6),QPointF(9,12),QPointF(19,18)});
         break;
     case MainPanelIcon::SeekBack:
-        p.setPen(pen); p.drawArc(3, 5, 17, 17, 45 * 16, 280 * 16); p.drawLine(3, 5, 3, 10); p.drawLine(3, 5, 8, 5);
-        p.setPen(Qt::NoPen); p.drawPolygon(QPolygonF{QPointF(13,8),QPointF(7,12),QPointF(13,16)}); p.drawRect(13,11,6,2);
+        p.setPen(pen);
+        p.setBrush(Qt::NoBrush);
+        p.drawEllipse(QRectF(2.5, 2.5, 19, 19));
+        p.setFont(QFont(QStringLiteral("Sans"), 7, QFont::Bold));
+        p.drawText(QRect(2, 2, 20, 20), Qt::AlignCenter, QStringLiteral("-10"));
         break;
     case MainPanelIcon::Play:
         p.setPen(Qt::NoPen); p.drawPolygon(QPolygonF{QPointF(7,4),QPointF(19,12),QPointF(7,20)}); break;
     case MainPanelIcon::Pause:
         p.setPen(Qt::NoPen); p.drawRect(6,4,4,16); p.drawRect(14,4,4,16); break;
     case MainPanelIcon::SeekForward:
-        p.setPen(pen); p.drawArc(4, 5, 17, 17, -45 * 16, -280 * 16); p.drawLine(21, 5, 21, 10); p.drawLine(21, 5, 16, 5);
-        p.setPen(Qt::NoPen); p.drawPolygon(QPolygonF{QPointF(11,8),QPointF(17,12),QPointF(11,16)}); p.drawRect(5,11,6,2);
+        p.setPen(pen);
+        p.setBrush(Qt::NoBrush);
+        p.drawEllipse(QRectF(2.5, 2.5, 19, 19));
+        p.setFont(QFont(QStringLiteral("Sans"), 7, QFont::Bold));
+        p.drawText(QRect(2, 2, 20, 20), Qt::AlignCenter, QStringLiteral("+10"));
         break;
     case MainPanelIcon::Next:
         p.setPen(Qt::NoPen); p.drawRect(18,5,2,14); p.drawPolygon(QPolygonF{QPointF(5,6),QPointF(15,12),QPointF(5,18)}); break;
@@ -245,7 +251,23 @@ QIcon makeMainPanelIcon(MainPanelIcon icon) {
     case MainPanelIcon::Menu:
         p.setPen(Qt::NoPen); p.drawRect(4,5,16,2); p.drawRect(4,11,16,2); p.drawRect(4,17,16,2); break;
     case MainPanelIcon::Controls:
-        p.setPen(pen); p.drawLine(5,4,5,20); p.drawLine(12,4,12,20); p.drawLine(19,4,19,20); p.setBrush(QColor("#ffffff")); p.drawEllipse(QPointF(5,9),2,2); p.drawEllipse(QPointF(12,15),2,2); p.drawEllipse(QPointF(19,10),2,2); break;
+        // Compact gear, drawn with the same white vector strokes as the other controls.
+        p.save();
+        p.translate(12, 12);
+        p.setPen(Qt::NoPen);
+        p.setBrush(QColor("#ffffff"));
+        for (int tooth = 0; tooth < 8; ++tooth) {
+            p.save();
+            p.rotate(tooth * 45.0);
+            p.drawRoundedRect(QRectF(-1.6, -10.5, 3.2, 5.0), 0.8, 0.8);
+            p.restore();
+        }
+        p.setPen(pen);
+        p.setBrush(Qt::NoBrush);
+        p.drawEllipse(QPointF(0, 0), 7.2, 7.2);
+        p.drawEllipse(QPointF(0, 0), 3.0, 3.0);
+        p.restore();
+        break;
     case MainPanelIcon::Display:
         p.setBrush(Qt::NoBrush); p.drawRoundedRect(3,4,18,14,2,2); p.drawLine(8,21,16,21); p.drawLine(12,18,12,21); break;
     case MainPanelIcon::Capture:
