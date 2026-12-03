@@ -618,6 +618,7 @@ void MainWindow::buildUi() {
         "QToolButton{color:#f2f2f2;background:transparent;border:0;"
         "font-size:17px;min-width:42px;min-height:32px;}"
         "QToolButton:hover{background:#444;border-radius:4px;}"
+        "QToolButton#fullscreenCloseButton{font-size:28px;padding:0;}"
         "QToolButton#fullscreenCloseButton:hover{background:#c42b1c;}"));
     auto* titleBarLayout = new QHBoxLayout(m_fullscreenTitleBar);
     titleBarLayout->setContentsMargins(8, 4, 8, 4);
@@ -654,6 +655,8 @@ void MainWindow::buildUi() {
     m_fullscreenCloseButton = new QToolButton(m_fullscreenTitleBar);
     m_fullscreenCloseButton->setObjectName(QStringLiteral("fullscreenCloseButton"));
     m_fullscreenCloseButton->setText(QStringLiteral("×"));
+    // Keep the existing 42x32 hit target; enlarge only the close glyph.
+    m_fullscreenCloseButton->setFixedSize(42, 32);
     m_fullscreenCloseButton->setToolTip(QStringLiteral("Close"));
     m_fullscreenCloseButton->setAutoRaise(true);
     m_fullscreenCloseButton->setMouseTracking(true);
