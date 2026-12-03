@@ -1266,6 +1266,11 @@ void MainWindow::buildUi() {
     m_playlistDock->setWidget(playlistPanel);
     addDockWidget(Qt::RightDockWidgetArea, m_playlistDock);
     m_playlistDock->hide();
+    connect(m_playlistDock, &QDockWidget::visibilityChanged, this, [this](bool visible) {
+        if (!visible) return;
+        updateMissingPlaylistItems();
+        m_lastPlaylistMissingCheckMs = QDateTime::currentMSecsSinceEpoch();
+    });
 
     updateSeekButtonLabels();
 }
@@ -2308,7 +2313,6 @@ void MainWindow::addToPlaylist(const QString& path) {
 
     m_playlist->setItemWidget(item, rowWidget);
     item->setSizeHint(rowWidget->sizeHint());
-    updateMissingPlaylistItems();
 
     if (m_playlistController->count() == 1) {
         m_playlistController->setCurrentIndex(0);
@@ -4155,7 +4159,9 @@ void MainWindow::updatePlaybackUi() {
     }
     syncPlaylistSelection();
     const qint64 nowForPlaylistCheck = QDateTime::currentMSecsSinceEpoch();
-    if (nowForPlaylistCheck - m_lastPlaylistMissingCheckMs >= 1000) {
+    if (m_playlistDock && m_playlistDock->isVisible() && !isMinimized() &&
+        m_playlist && m_playlist->count() > 0 &&
+        nowForPlaylistCheck - m_lastPlaylistMissingCheckMs >= 5000) {
         m_lastPlaylistMissingCheckMs = nowForPlaylistCheck;
         updateMissingPlaylistItems();
     }
@@ -4386,12 +4392,16 @@ void MainWindow::updateMissingPlaylistItems() {
         auto* label = rowWidget->findChild<QLabel*>();
         if (!label) continue;
         QFont font = label->font();
-        font.setStrikeOut(missing);
-        label->setFont(font);
-        label->setStyleSheet(missing ? QStringLiteral("color:#888;") : QString());
-        label->setToolTip(missing
+        if (font.strikeOut() != missing) {
+            font.setStrikeOut(missing);
+            label->setFont(font);
+        }
+        const QString style = missing ? QStringLiteral("color:#888;") : QString();
+        if (label->styleSheet() != style) label->setStyleSheet(style);
+        const QString tooltip = missing
             ? QStringLiteral("%1\nFile is missing").arg(path)
-            : path);
+            : path;
+        if (label->toolTip() != tooltip) label->setToolTip(tooltip);
     }
 }
 
