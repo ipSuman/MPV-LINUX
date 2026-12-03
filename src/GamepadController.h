@@ -45,9 +45,11 @@ private:
     void* m_joystick = nullptr;
     void* m_controller = nullptr;
     QString m_deviceName;
+    QString m_reportedDeviceState;
     QMap<QString, QString> m_bindings;
     QString m_captureAction;
     QMap<QString, bool> m_axisDown;
     bool m_enabled = false;
     bool m_sdlReady = false;
+    bool m_hasReportedDeviceState = false;
 };
