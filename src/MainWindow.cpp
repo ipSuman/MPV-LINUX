@@ -3566,6 +3566,7 @@ void MainWindow::decreasePlaybackSpeed() {
     const double base = std::isfinite(current) ? current : 1.0;
     const double next = std::clamp(std::round((base - m_speedJump) * 20.0) / 20.0, 0.25, 3.0);
     setPropertyDouble("speed", next);
+    showPlaybackOsd(QStringLiteral("Speed %1x").arg(next, 0, 'f', 2));
     if (m_runtimeLogger) {
         m_runtimeLogger->append(
             QStringLiteral("PLAYBACK SPEED: %1x").arg(next, 0, 'f', 2));
