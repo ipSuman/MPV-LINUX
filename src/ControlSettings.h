@@ -36,9 +36,11 @@ public:
     QKeySequence zoomResetKey = QKeySequence(Qt::Key_Z);
     QKeySequence frameBackKey = QKeySequence(Qt::Key_Comma);
     QKeySequence frameForwardKey = QKeySequence(Qt::Key_Period);
+    QKeySequence playlistPreviousKey = QKeySequence(Qt::ControlModifier | Qt::Key_Up);
+    QKeySequence playlistNextKey = QKeySequence(Qt::ControlModifier | Qt::Key_Down);
     QKeySequence switchSubtitlesKey = QKeySequence(Qt::Key_S);
-    QKeySequence subtitlePosUpKey = QKeySequence(Qt::ControlModifier | Qt::Key_Up);
-    QKeySequence subtitlePosDownKey = QKeySequence(Qt::ControlModifier | Qt::Key_Down);
+    QKeySequence subtitlePosUpKey = QKeySequence(Qt::ShiftModifier | Qt::Key_Up);
+    QKeySequence subtitlePosDownKey = QKeySequence(Qt::ShiftModifier | Qt::Key_Down);
     QKeySequence subtitleSizeUpKey = QKeySequence(Qt::SHIFT | Qt::Key_I);
     QKeySequence subtitleSizeDownKey = QKeySequence(Qt::Key_I);
     QKeySequence captureScreenshotKey = QKeySequence(Qt::Key_C);
