@@ -16,6 +16,7 @@ public:
     bool verboseLogging = false;
     bool showVolumeOsd = true;
     bool showSeekOsd = true;
+    bool showFullscreenTitleBar = true;
     Qt::MouseButton panButton = Qt::MiddleButton;
     Qt::MouseButton doubleClickButton = Qt::LeftButton;
     int seekDurationSeconds = 60;
