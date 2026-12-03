@@ -41,6 +41,7 @@ private:
     void handleInput(const QString& input);
 
     QTimer m_timer;
+    QTimer m_reconnectTimer;
     void* m_joystick = nullptr;
     void* m_controller = nullptr;
     QString m_deviceName;
