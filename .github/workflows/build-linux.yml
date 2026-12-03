@@ -3,6 +3,8 @@ name: Build MPV-Linux
 on:
   push:
     branches: [main, v5, v7]
+  pull_request:
+    branches: [main, v5, v7]
   workflow_dispatch:
 
 permissions:

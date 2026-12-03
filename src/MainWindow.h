@@ -24,6 +24,7 @@ class QDragEnterEvent;
 class QDropEvent;
 class QEvent;
 class QDockWidget;
+class QDialog;
 class QKeyEvent;
 class QShortcut;
 class QProcess;
@@ -211,6 +212,8 @@ private:
     ScreenshotController* m_screenshotController = nullptr;
     ControlSettings* m_controlSettings = nullptr;
     GamepadController* m_gamepadController = nullptr;
+    QDialog* m_controlsDialog = nullptr;
+    QDialog* m_videoInfoDialog = nullptr;
 #ifdef Q_OS_LINUX
     MprisController* m_mprisController = nullptr;
 #endif

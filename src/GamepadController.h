@@ -2,6 +2,7 @@
 
 #include <QObject>
 #include <QMap>
+#include <QSet>
 #include <QTimer>
 #include <QString>
 #include <QStringList>
@@ -49,6 +50,8 @@ private:
     QMap<QString, QString> m_bindings;
     QString m_captureAction;
     QMap<QString, bool> m_axisDown;
+    QSet<QString> m_pressedInputs;
+    QMap<int, QString> m_hatDown;
     bool m_enabled = false;
     bool m_sdlReady = false;
     bool m_hasReportedDeviceState = false;
