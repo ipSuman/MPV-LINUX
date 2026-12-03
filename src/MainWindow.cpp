@@ -1296,6 +1296,8 @@ void MainWindow::applyControlSettingsToRuntime() {
     m_frameBackKey = m_controlSettings->frameBackKey;
     m_frameForwardKey = m_controlSettings->frameForwardKey;
     m_switchSubtitlesKey = m_controlSettings->switchSubtitlesKey;
+    m_playNextKey = m_controlSettings->playNextKey;
+    m_playPreviousKey = m_controlSettings->playPreviousKey;
     m_subtitlePosUpKey = m_controlSettings->subtitlePosUpKey;
     m_subtitlePosDownKey = m_controlSettings->subtitlePosDownKey;
     m_subtitleSizeUpKey = m_controlSettings->subtitleSizeUpKey;
@@ -1817,6 +1819,8 @@ void MainWindow::showControlsDialog() {
     auto* frameBack = new QKeySequenceEdit(m_frameBackKey, &dialog);
     auto* frameForward = new QKeySequenceEdit(m_frameForwardKey, &dialog);
     auto* switchSubtitles = new QKeySequenceEdit(m_switchSubtitlesKey, &dialog);
+    auto* playNext = new QKeySequenceEdit(m_playNextKey, &dialog);
+    auto* playPrevious = new QKeySequenceEdit(m_playPreviousKey, &dialog);
     auto* subtitlePosUp = new QKeySequenceEdit(m_subtitlePosUpKey, &dialog);
     auto* subtitlePosDown = new QKeySequenceEdit(m_subtitlePosDownKey, &dialog);
     auto* subtitleSizeUp = new QKeySequenceEdit(m_subtitleSizeUpKey, &dialog);
@@ -1832,7 +1836,7 @@ void MainWindow::showControlsDialog() {
     }
     selectData(speedJump, m_speedJump);
     auto* holdSpeed = new QKeySequenceEdit(m_holdSpeedKey, &dialog);
-    const QList<QKeySequenceEdit*> edits = {volumeUp, volumeDown, mute, seekBack, seekForward, loopA, loopB, loopClear, zoomIn, zoomOut, zoomReset, frameBack, frameForward, switchSubtitles, subtitlePosUp, subtitlePosDown, subtitleSizeUp, subtitleSizeDown, captureScreenshot, rotateVideo, speedUp, speedDown, holdSpeed};
+    const QList<QKeySequenceEdit*> edits = {volumeUp, volumeDown, mute, seekBack, seekForward, loopA, loopB, loopClear, zoomIn, zoomOut, zoomReset, frameBack, frameForward, switchSubtitles, playNext, playPrevious, subtitlePosUp, subtitlePosDown, subtitleSizeUp, subtitleSizeDown, captureScreenshot, rotateVideo, speedUp, speedDown, holdSpeed};
     for (auto* edit : edits) edit->setClearButtonEnabled(false);
 
     auto addShortcut = [&keyForm, &dialog](const QString& label, QKeySequenceEdit* edit) {
@@ -1852,30 +1856,32 @@ void MainWindow::showControlsDialog() {
         keyForm->addRow(label, row);
     };
 
-    addShortcut(QStringLiteral("Shift + V → Volume +"), volumeUp);
-    addShortcut(QStringLiteral("V → Volume −"), volumeDown);
-    addShortcut(QStringLiteral("M → Mute / unmute"), mute);
-    addShortcut(QStringLiteral("Left Arrow → Seek backward"), seekBack);
-    addShortcut(QStringLiteral("Right Arrow → Seek forward"), seekForward);
-    addShortcut(QStringLiteral("A → Loop start"), loopA);
-    addShortcut(QStringLiteral("B → Loop end"), loopB);
-    addShortcut(QStringLiteral("L → Clear loop"), loopClear);
-    addShortcut(QStringLiteral("+ → Zoom in"), zoomIn);
-    addShortcut(QStringLiteral("− → Zoom out"), zoomOut);
-    addShortcut(QStringLiteral("Z → Reset zoom / pan"), zoomReset);
-    addShortcut(QStringLiteral(", → Previous frame"), frameBack);
-    addShortcut(QStringLiteral(". → Next frame"), frameForward);
-    addShortcut(QStringLiteral("S → Switch subtitles"), switchSubtitles);
-    addShortcut(QStringLiteral("Ctrl + Up → Lift subtitles upward"), subtitlePosUp);
-    addShortcut(QStringLiteral("Ctrl + Down → Lift subtitles downward"), subtitlePosDown);
-    addShortcut(QStringLiteral("Shift + I → Increase subtitle text size"), subtitleSizeUp);
-    addShortcut(QStringLiteral("I → Decrease subtitle text size"), subtitleSizeDown);
+    addShortcut(QStringLiteral("Volume up →"), volumeUp);
+    addShortcut(QStringLiteral("Volume down →"), volumeDown);
+    addShortcut(QStringLiteral("Mute / unmute →"), mute);
+    addShortcut(QStringLiteral("Seek backward →"), seekBack);
+    addShortcut(QStringLiteral("Seek forward →"), seekForward);
+    addShortcut(QStringLiteral("Set loop start →"), loopA);
+    addShortcut(QStringLiteral("Set loop end →"), loopB);
+    addShortcut(QStringLiteral("Clear loop →"), loopClear);
+    addShortcut(QStringLiteral("Zoom in →"), zoomIn);
+    addShortcut(QStringLiteral("Zoom out →"), zoomOut);
+    addShortcut(QStringLiteral("Reset zoom / pan →"), zoomReset);
+    addShortcut(QStringLiteral("Previous frame →"), frameBack);
+    addShortcut(QStringLiteral("Next frame →"), frameForward);
+    addShortcut(QStringLiteral("Switch subtitles →"), switchSubtitles);
+    addShortcut(QStringLiteral("Play next playlist item →"), playNext);
+    addShortcut(QStringLiteral("Play previous playlist item →"), playPrevious);
+    addShortcut(QStringLiteral("Lift subtitles up →"), subtitlePosUp);
+    addShortcut(QStringLiteral("Lift subtitles down →"), subtitlePosDown);
+    addShortcut(QStringLiteral("Increase subtitle text size →"), subtitleSizeUp);
+    addShortcut(QStringLiteral("Decrease subtitle text size →"), subtitleSizeDown);
     addShortcut(QStringLiteral("C → Capture screenshot"), captureScreenshot);
     addShortcut(QStringLiteral("R → Rotate video 90° clockwise"), rotateVideo);
-    addShortcut(QStringLiteral("Alt + Up → Increase playback speed"), speedUp);
-    addShortcut(QStringLiteral("Alt + Down → Decrease playback speed"), speedDown);
-    keyForm->addRow(QStringLiteral("Alt + Up / Down → Speed jump"), speedJump);
-    addShortcut(QStringLiteral("2 (hold) → Temporary 2x playback speed"), holdSpeed);
+    addShortcut(QStringLiteral("Increase playback speed →"), speedUp);
+    addShortcut(QStringLiteral("Decrease playback speed →"), speedDown);
+    keyForm->addRow(QStringLiteral("Speed jump →"), speedJump);
+    addShortcut(QStringLiteral("Temporary 2x playback speed →"), holdSpeed);
     contentLayout->addLayout(keyForm);
 
     auto* note = new QLabel(QStringLiteral("\nSeek duration applies to the arrow keys, wheel seek and double-click seek zones. Choose 5, 10 or 30 seconds, or a value from 1 to 120 minutes.\nThe −10s and +10s buttons always seek exactly 10 seconds.\n\nSpeed jump controls how much Alt + Up / Down changes playback speed; choose 0.10x to 1.00x in 0.05x steps.\nButton style and other changes are saved for the next launch.\nClear a shortcut to disable it.\n\nCut with zoom bakes positive video zoom/pan and the current 90°-step rotation into the A-B output and therefore re-encodes the video."), &dialog);
@@ -1923,8 +1929,10 @@ void MainWindow::showControlsDialog() {
         frameBack->setKeySequence(QKeySequence(Qt::Key_Comma));
         frameForward->setKeySequence(QKeySequence(Qt::Key_Period));
         switchSubtitles->setKeySequence(QKeySequence(Qt::Key_S));
-        subtitlePosUp->setKeySequence(QKeySequence(Qt::ControlModifier | Qt::Key_Up));
-        subtitlePosDown->setKeySequence(QKeySequence(Qt::ControlModifier | Qt::Key_Down));
+        playNext->setKeySequence(QKeySequence(Qt::ControlModifier | Qt::Key_Up));
+        playPrevious->setKeySequence(QKeySequence(Qt::ControlModifier | Qt::Key_Down));
+        subtitlePosUp->setKeySequence(QKeySequence(Qt::SHIFT | Qt::Key_Up));
+        subtitlePosDown->setKeySequence(QKeySequence(Qt::SHIFT | Qt::Key_Down));
         subtitleSizeUp->setKeySequence(QKeySequence(Qt::SHIFT | Qt::Key_I));
         subtitleSizeDown->setKeySequence(QKeySequence(Qt::Key_I));
         captureScreenshot->setKeySequence(QKeySequence(Qt::Key_C));
@@ -1985,6 +1993,8 @@ void MainWindow::showControlsDialog() {
         m_frameBackKey = frameBack->keySequence();
         m_frameForwardKey = frameForward->keySequence();
         m_switchSubtitlesKey = switchSubtitles->keySequence();
+        m_playNextKey = playNext->keySequence();
+        m_playPreviousKey = playPrevious->keySequence();
         m_subtitlePosUpKey = subtitlePosUp->keySequence();
         m_subtitlePosDownKey = subtitlePosDown->keySequence();
         m_subtitleSizeUpKey = subtitleSizeUp->keySequence();
@@ -2031,6 +2041,8 @@ void MainWindow::showControlsDialog() {
             m_controlSettings->frameBackKey = m_frameBackKey;
             m_controlSettings->frameForwardKey = m_frameForwardKey;
             m_controlSettings->switchSubtitlesKey = m_switchSubtitlesKey;
+            m_controlSettings->playNextKey = m_playNextKey;
+            m_controlSettings->playPreviousKey = m_playPreviousKey;
             m_controlSettings->subtitlePosUpKey = m_subtitlePosUpKey;
             m_controlSettings->subtitlePosDownKey = m_subtitlePosDownKey;
             m_controlSettings->subtitleSizeUpKey = m_subtitleSizeUpKey;
@@ -4387,6 +4399,8 @@ void MainWindow::keyPressEvent(QKeyEvent* event) {
     if (keyMatches(event, m_zoomResetKey)) { resetVideoTransform(); event->accept(); return; }
     if (keyMatches(event, m_frameBackKey)) { stepFrame(false); event->accept(); return; }
     if (keyMatches(event, m_frameForwardKey)) { stepFrame(true); event->accept(); return; }
+    if (keyMatches(event, m_playNextKey)) { playNext(); event->accept(); return; }
+    if (keyMatches(event, m_playPreviousKey)) { playPrevious(); event->accept(); return; }
     if (keyMatches(event, m_subtitlePosUpKey)) { increaseSubtitlePosition(); event->accept(); return; }
     if (keyMatches(event, m_subtitlePosDownKey)) { decreaseSubtitlePosition(); event->accept(); return; }
     if (keyMatches(event, m_switchSubtitlesKey)) { cycleSubtitles(); event->accept(); return; }
