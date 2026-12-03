@@ -1340,6 +1340,11 @@ void MainWindow::applyControlSettingsToRuntime() {
     m_mainPanelIconSize = std::clamp(m_controlSettings->mainPanelIconSize, 12, 36);
     m_showVolumeOsd = m_controlSettings->showVolumeOsd;
     m_showSeekOsd = m_controlSettings->showSeekOsd;
+    m_showFullscreenTitleBar = m_controlSettings->showFullscreenTitleBar;
+    if (m_fullscreenTitleBar && !m_showFullscreenTitleBar) {
+        m_fullscreenTitleBarHideTimer.stop();
+        m_fullscreenTitleBar->hide();
+    }
     m_returnFocusToVideoAfterMouseAction = m_controlSettings->returnFocusToVideoAfterMouseAction;
     m_verboseLogging = m_controlSettings->verboseLogging;
     if (m_mpv) {
@@ -1696,6 +1701,10 @@ void MainWindow::showControlsDialog() {
     showSeekOsd->setChecked(m_showSeekOsd);
     showSeekOsd->setToolTip(QStringLiteral("Display the number of seconds skipped near the top of the video when seeking backward or forward."));
     form->addRow(QStringLiteral("Seek feedback"), showSeekOsd);
+    auto* showFullscreenTitleBar = new QCheckBox(QStringLiteral("Show title bar on fullscreen hover"), &dialog);
+    showFullscreenTitleBar->setChecked(m_showFullscreenTitleBar);
+    showFullscreenTitleBar->setToolTip(QStringLiteral("Show or hide the Minimize, Restore and Close bar when moving the pointer to the top edge in fullscreen mode."));
+    form->addRow(QStringLiteral("Fullscreen title bar"), showFullscreenTitleBar);
 
     auto* mainPanelStyle = new QComboBox(&dialog);
     mainPanelStyle->addItem(QStringLiteral("Icons"), true);
@@ -2036,6 +2045,11 @@ void MainWindow::showControlsDialog() {
         m_timerBesideProgress = timerPositionButton->isChecked();
         m_showVolumeOsd = showVolumeOsd->isChecked();
         m_showSeekOsd = showSeekOsd->isChecked();
+        m_showFullscreenTitleBar = showFullscreenTitleBar->isChecked();
+        if (m_fullscreenTitleBar && !m_showFullscreenTitleBar) {
+            m_fullscreenTitleBarHideTimer.stop();
+            m_fullscreenTitleBar->hide();
+        }
         m_mainPanelIcons = mainPanelStyle->currentData().toBool();
         m_returnFocusToVideoAfterMouseAction = mouseFocusMode->currentData().toBool();
         applyControlFocusPolicy();
@@ -2091,6 +2105,7 @@ void MainWindow::showControlsDialog() {
             m_controlSettings->timerBesideProgress = m_timerBesideProgress;
             m_controlSettings->showVolumeOsd = m_showVolumeOsd;
             m_controlSettings->showSeekOsd = m_showSeekOsd;
+            m_controlSettings->showFullscreenTitleBar = m_showFullscreenTitleBar;
             m_controlSettings->mainPanelIcons = m_mainPanelIcons;
             m_controlSettings->mainPanelIconSize = std::clamp(mainPanelIconSize->value(), 12, 36);
             m_mainPanelIconSize = m_controlSettings->mainPanelIconSize;
@@ -2234,7 +2249,11 @@ bool MainWindow::initializeMpv() {
 void MainWindow::loadFile(const QString& path) {
     if (!m_mpv || path.isEmpty()) return;
     clearAbLoop();
-    const QString absolute = QFileInfo(path).absoluteFilePath();
+    const QFileInfo inputInfo(path);
+    const QString suffix = inputInfo.suffix().toLower();
+    if ((suffix == QStringLiteral("m3u") || suffix == QStringLiteral("m3u8")) &&
+        loadPlaylistFile(path, false)) return;
+    const QString absolute = inputInfo.absoluteFilePath();
     addToPlaylist(absolute);
     const int index = m_playlistController ? m_playlistController->indexOf(absolute) : -1;
     if (index >= 0) playPlaylistIndex(index);
@@ -2286,6 +2305,7 @@ void MainWindow::addToPlaylist(const QString& path) {
 
     m_playlist->setItemWidget(item, rowWidget);
     item->setSizeHint(rowWidget->sizeHint());
+    updateMissingPlaylistItems();
 
     if (m_playlistController->count() == 1) {
         m_playlistController->setCurrentIndex(0);
@@ -4131,6 +4151,11 @@ void MainWindow::updatePlaybackUi() {
         m_lastPositionSaveMs = QDateTime::currentMSecsSinceEpoch();
     }
     syncPlaylistSelection();
+    const qint64 nowForPlaylistCheck = QDateTime::currentMSecsSinceEpoch();
+    if (nowForPlaylistCheck - m_lastPlaylistMissingCheckMs >= 1000) {
+        m_lastPlaylistMissingCheckMs = nowForPlaylistCheck;
+        updateMissingPlaylistItems();
+    }
 }
 
 void MainWindow::updatePlayButton(bool paused) {
@@ -4255,58 +4280,115 @@ void MainWindow::savePlaylist() {
                              .arg(m_playlist->count()).arg(savePath));
 }
 
+bool MainWindow::loadPlaylistFile(const QString& path, bool reportErrors) {
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        if (m_runtimeLogger) m_runtimeLogger->append(
+            QStringLiteral("PLAYLIST OPEN: failed: %1").arg(file.errorString()));
+        if (reportErrors) {
+            QMessageBox::warning(this, QStringLiteral("Open playlist"),
+                                 QStringLiteral("Could not open the playlist:\n%1").arg(file.errorString()));
+        }
+        return false;
+    }
+
+    QStringList entries;
+    bool isHlsManifest = false;
+    QTextStream stream(&file);
+    stream.setEncoding(QStringConverter::Utf8);
+    while (!stream.atEnd()) {
+        const QString line = stream.readLine().trimmed();
+        if (line.isEmpty()) continue;
+        if (line.startsWith(QLatin1Char('#'))) {
+            // HLS manifests are media streams, not file playlists. Leave those
+            // to libmpv, which understands their segment and variant directives.
+            if (line.startsWith(QStringLiteral("#EXT-X-"), Qt::CaseInsensitive))
+                isHlsManifest = true;
+            continue;
+        }
+        entries.append(line);
+    }
+    file.close();
+
+    if (isHlsManifest || entries.isEmpty()) return false;
+
+    m_playlist->clear();
+    m_playlistController->clear();
+    int missingCount = 0;
+    const QDir playlistDir = QFileInfo(path).absoluteDir();
+    for (const QString& entry : entries) {
+        QFileInfo resolvedInfo(entry);
+        if (resolvedInfo.isRelative())
+            resolvedInfo = QFileInfo(playlistDir, entry);
+        const QString resolvedPath = resolvedInfo.absoluteFilePath();
+        if (!resolvedInfo.exists() || !resolvedInfo.isFile()) ++missingCount;
+        // Keep missing entries visible so users can identify and remove them.
+        addToPlaylist(resolvedPath);
+    }
+
+    updateMissingPlaylistItems();
+
+    // Start with the first playable entry, but preserve missing entries and
+    // their original order in the visible playlist.
+    int firstPlayable = -1;
+    for (int i = 0; i < m_playlistController->count(); ++i) {
+        if (QFileInfo::isFile(m_playlistController->pathAt(i))) {
+            firstPlayable = i;
+            break;
+        }
+    }
+    if (firstPlayable >= 0) {
+        m_playlistController->setCurrentIndex(firstPlayable);
+        m_playlist->setCurrentRow(firstPlayable);
+        playlistActivated();
+    } else if (m_playlistController->count() > 0) {
+        m_playlistController->setCurrentIndex(0);
+        m_playlist->setCurrentRow(0);
+    }
+
+    if (m_runtimeLogger) {
+        m_runtimeLogger->append(QStringLiteral(
+            "PLAYLIST OPEN: loaded %1 item(s) from %2; missing=%3")
+            .arg(m_playlistController->count()).arg(path).arg(missingCount));
+    }
+    if (reportErrors && missingCount > 0) {
+        QMessageBox::information(
+            this, QStringLiteral("Open playlist"),
+            QStringLiteral("%1 missing playlist item(s) were retained and marked with strikethrough.")
+                .arg(missingCount));
+    }
+    return true;
+}
+
 void MainWindow::openPlaylist() {
     const QString path = QFileDialog::getOpenFileName(
         this, QStringLiteral("Open playlist"), QString(),
         QStringLiteral("Playlist files (*.m3u8 *.m3u);;All files (*.*)"));
     if (path.isEmpty()) return;
-
-    QFile file(path);
-    if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
-        m_runtimeLogger->append(QStringLiteral("PLAYLIST OPEN: failed: %1").arg(file.errorString()));
-        QMessageBox::warning(this, QStringLiteral("Open playlist"),
-                             QStringLiteral("Could not open the playlist:\n%1").arg(file.errorString()));
-        return;
+    if (!loadPlaylistFile(path, true)) {
+        // A valid HLS manifest is still playable directly through libmpv.
+        const QFileInfo info(path);
+        if (info.exists() && info.isFile()) loadFile(path);
     }
+}
 
-    QStringList paths;
-    QTextStream stream(&file);
-    stream.setEncoding(QStringConverter::Utf8);
-    while (!stream.atEnd()) {
-        const QString line = stream.readLine().trimmed();
-        if (line.isEmpty() || line.startsWith(QLatin1Char('#'))) continue;
-        paths.append(line);
-    }
-    file.close();
-
-    m_playlist->clear();
-    m_playlistController->clear();
-    int missingCount = 0;
-    for (const QString& mediaPath : paths) {
-        const QFileInfo info(mediaPath);
-        QFileInfo resolvedInfo = info;
-        if (resolvedInfo.isRelative()) resolvedInfo = QFileInfo(QFileInfo(path).dir(), resolvedInfo.filePath());
-        if (!resolvedInfo.exists() || !resolvedInfo.isFile()) {
-            ++missingCount;
-            continue;
-        }
-        addToPlaylist(resolvedInfo.absoluteFilePath());
-    }
-
-    if (m_playlistController->count() > 0) {
-        m_playlistController->setCurrentIndex(0);
-        m_playlist->setCurrentRow(0);
-        playlistActivated();
-    }
-
-    m_runtimeLogger->append(QStringLiteral(
-        "PLAYLIST OPEN: loaded %1 item(s) from %2; missing=%3")
-        .arg(m_playlistController->count()).arg(path).arg(missingCount));
-
-    if (missingCount > 0) {
-        QMessageBox::information(
-            this, QStringLiteral("Open playlist"),
-            QStringLiteral("%1 playlist item(s) could not be found and were skipped.").arg(missingCount));
+void MainWindow::updateMissingPlaylistItems() {
+    if (!m_playlist || !m_playlistController) return;
+    const int count = std::min(m_playlist->count(), m_playlistController->count());
+    for (int i = 0; i < count; ++i) {
+        const QString path = m_playlistController->pathAt(i);
+        const bool missing = !QFileInfo::isFile(path);
+        auto* rowWidget = m_playlist->itemWidget(m_playlist->item(i));
+        if (!rowWidget) continue;
+        auto* label = rowWidget->findChild<QLabel*>();
+        if (!label) continue;
+        QFont font = label->font();
+        font.setStrikeOut(missing);
+        label->setFont(font);
+        label->setStyleSheet(missing ? QStringLiteral("color:#888;") : QString());
+        label->setToolTip(missing
+            ? QStringLiteral("%1\nFile is missing").arg(path)
+            : path);
     }
 }
 
@@ -4588,7 +4670,7 @@ bool MainWindow::eventFilter(QObject* watched, QEvent* event) {
     if (watched == m_fullscreenTitleBar || watched == m_fullscreenTitleLabel ||
         watched == m_fullscreenMinimizeButton || watched == m_fullscreenRestoreButton ||
         watched == m_fullscreenCloseButton) {
-        if (isFullScreen() &&
+        if (isFullScreen() && m_showFullscreenTitleBar &&
             (event->type() == QEvent::Enter || event->type() == QEvent::MouseMove)) {
             m_fullscreenTitleBar->show();
             m_fullscreenTitleBar->raise();
@@ -4611,7 +4693,7 @@ bool MainWindow::eventFilter(QObject* watched, QEvent* event) {
             setControlsVisible(true);
             m_fullscreenHideTimer.start();
             const auto* mouseEvent = static_cast<QMouseEvent*>(event);
-            if (mouseEvent->position().y() <= 48 && m_fullscreenTitleBar) {
+            if (m_showFullscreenTitleBar && mouseEvent->position().y() <= 48 && m_fullscreenTitleBar) {
                 m_fullscreenTitleBar->show();
                 m_fullscreenTitleBar->raise();
                 m_fullscreenTitleBarHideTimer.start();
