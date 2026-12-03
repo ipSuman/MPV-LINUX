@@ -397,7 +397,7 @@ MainWindow::MainWindow(const QString& mediaPath, QWidget* parent)
         else if (action == "subtitle_size_down") decreaseSubtitleSize();
         else if (action == "tracks") showTracksMenu();
         else if (action == "equalizer") showEqualizerDialog();
-        else if (action == "controls") toggleControls();
+        else if (action == "controls") showControlsDialog();
         else if (action == "flip_horizontal") toggleFlipHorizontal();
         else if (action == "flip_vertical") toggleFlipVertical();
         else if (action == "display") showDisplayDialog();
@@ -1601,10 +1601,17 @@ void MainWindow::showGamepadDialog() {
 }
 
 void MainWindow::showControlsDialog() {
+    // Make the gamepad mapping behave as a real show/hide toggle.
+    if (m_controlsDialog) {
+        m_controlsDialog->close();
+        return;
+    }
+
     // Keep this settings window independent from the player window. A
     // parentless application-modal dialog can be moved without dragging the
     // video/player window with it (notably on Wayland desktops).
     QDialog dialog(nullptr);
+    m_controlsDialog = &dialog;
     dialog.setWindowFlag(Qt::Dialog, true);
     dialog.setWindowTitle(QStringLiteral("Controls"));
     dialog.setWindowModality(Qt::ApplicationModal);
@@ -2188,6 +2195,7 @@ void MainWindow::showControlsDialog() {
                   560);
     dialog.move(frameGeometry().center() - dialog.rect().center());
     dialog.exec();
+    m_controlsDialog = nullptr;
 }
 
 void MainWindow::mpvWakeupCallback(void* context) {
@@ -4839,7 +4847,15 @@ bool MainWindow::eventFilter(QObject* watched, QEvent* event) {
 }
 
 void MainWindow::toggleControls() {
+    // SDL polling continues during modal dialogs; close the existing window
+    // on a second press instead of opening another nested copy.
+    if (m_videoInfoDialog) {
+        m_videoInfoDialog->close();
+        return;
+    }
+
     QDialog dialog(this);
+    m_videoInfoDialog = &dialog;
     dialog.setWindowTitle(QStringLiteral("Video Information"));
     dialog.setModal(true);
     dialog.resize(720, 700);
@@ -4961,6 +4977,7 @@ void MainWindow::toggleControls() {
     connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
     mainLayout->addWidget(buttons);
     dialog.exec();
+    m_videoInfoDialog = nullptr;
 }
 
 void MainWindow::toggleFullscreen() {
