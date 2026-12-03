@@ -54,6 +54,8 @@ void ControlSettings::load() {
     LOAD_KEY(frameBackKey, "controls/frameBack");
     LOAD_KEY(frameForwardKey, "controls/frameForward");
     LOAD_KEY(switchSubtitlesKey, "controls/switchSubtitles");
+    LOAD_KEY(playNextKey, "controls/playNext");
+    LOAD_KEY(playPreviousKey, "controls/playPrevious");
     LOAD_KEY(subtitlePosUpKey, "controls/subtitlePosUp");
     LOAD_KEY(subtitlePosDownKey, "controls/subtitlePosDown");
     LOAD_KEY(subtitleSizeUpKey, "controls/subtitleSizeUp");
@@ -109,6 +111,8 @@ bool ControlSettings::saveToFile(const QString& filePath) const {
     SAVE_PROFILE_KEY(frameBackKey, "controls/frameBack");
     SAVE_PROFILE_KEY(frameForwardKey, "controls/frameForward");
     SAVE_PROFILE_KEY(switchSubtitlesKey, "controls/switchSubtitles");
+    SAVE_PROFILE_KEY(playNextKey, "controls/playNext");
+    SAVE_PROFILE_KEY(playPreviousKey, "controls/playPrevious");
     SAVE_PROFILE_KEY(subtitlePosUpKey, "controls/subtitlePosUp");
     SAVE_PROFILE_KEY(subtitlePosDownKey, "controls/subtitlePosDown");
     SAVE_PROFILE_KEY(subtitleSizeUpKey, "controls/subtitleSizeUp");
@@ -163,6 +167,8 @@ bool ControlSettings::loadFromFile(const QString& filePath) {
     LOAD_PROFILE_KEY(frameBackKey, "controls/frameBack");
     LOAD_PROFILE_KEY(frameForwardKey, "controls/frameForward");
     LOAD_PROFILE_KEY(switchSubtitlesKey, "controls/switchSubtitles");
+    LOAD_PROFILE_KEY(playNextKey, "controls/playNext");
+    LOAD_PROFILE_KEY(playPreviousKey, "controls/playPrevious");
     LOAD_PROFILE_KEY(subtitlePosUpKey, "controls/subtitlePosUp");
     LOAD_PROFILE_KEY(subtitlePosDownKey, "controls/subtitlePosDown");
     LOAD_PROFILE_KEY(subtitleSizeUpKey, "controls/subtitleSizeUp");
@@ -213,6 +219,8 @@ void ControlSettings::save() const {
     SAVE_KEY(frameBackKey, "controls/frameBack");
     SAVE_KEY(frameForwardKey, "controls/frameForward");
     SAVE_KEY(switchSubtitlesKey, "controls/switchSubtitles");
+    SAVE_KEY(playNextKey, "controls/playNext");
+    SAVE_KEY(playPreviousKey, "controls/playPrevious");
     SAVE_KEY(subtitlePosUpKey, "controls/subtitlePosUp");
     SAVE_KEY(subtitlePosDownKey, "controls/subtitlePosDown");
     SAVE_KEY(subtitleSizeUpKey, "controls/subtitleSizeUp");
