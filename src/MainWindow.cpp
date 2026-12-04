@@ -4101,7 +4101,10 @@ void MainWindow::pumpMpvEvents() {
             // Preserve the requested rotation and flip state.
             if (m_videoTransformer) m_videoTransformer->apply();
             m_hasVideoTrack = !getPropertyString("video-codec").trimmed().isEmpty();
-            setAudioMode(!m_hasVideoTrack);
+            // Audio-only files always use Audio Mode. For video files, preserve
+            // the user's current mode across playlist navigation instead of
+            // forcing Video Mode every time a new item finishes loading.
+            if (!m_hasVideoTrack) setAudioMode(true);
             if (m_audioModeButton) m_audioModeButton->setVisible(m_hasVideoTrack);
             updateAudioModeInfo();
             // The video viewport is embedded in the Qt window, so mpv cannot
