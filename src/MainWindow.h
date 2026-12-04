@@ -178,6 +178,8 @@ private:
     QLabel* m_audioDetailsLabel = nullptr;
     QLabel* m_audioTimeLabel = nullptr;
     QPushButton* m_audioModeButton = nullptr;
+    QPushButton* m_loopButton = nullptr;
+    QPushButton* m_shuffleButton = nullptr;
     QWidget* m_controls = nullptr;
     QWidget* m_fullscreenTitleBar = nullptr;
     QLabel* m_fullscreenTitleLabel = nullptr;
@@ -260,6 +262,8 @@ private:
     double m_abLoopEnd = -1.0;
     bool m_showRemainingTime = false;
     bool m_audioModeActive = false;
+    bool m_loopEnabled = false;
+    bool m_shuffleEnabled = false;
     QSize m_preAudioModeSize;
     bool m_audioModeSavedWindowSize = false;
     bool m_hasVideoTrack = false;
