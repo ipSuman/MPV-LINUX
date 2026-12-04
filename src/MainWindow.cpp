@@ -20,6 +20,7 @@
 #include <QFileInfo>
 #include <QFontDatabase>
 #include <QFormLayout>
+#include <QFrame>
 #include <QGuiApplication>
 #include <QIcon>
 #include <QHBoxLayout>
@@ -152,7 +153,7 @@ void selectData(QComboBox* combo, const QVariant& value) {
 }
 
 enum class MainPanelIcon {
-    Fullscreen, Open, Hardware, Cut, SaveAudio, Speed, Equalizer, Previous, SeekBack,
+    Fullscreen, Headphones, VideoMode, Open, Hardware, Cut, SaveAudio, Speed, Equalizer, Previous, SeekBack,
     Play, Pause, SeekForward, Next, Tracks, Playlist, Menu, Controls, Display,
     Capture, Rotate, Crop, FlipH, FlipV, About, Speaker, MutedSpeaker
 };
@@ -173,6 +174,13 @@ QIcon makeMainPanelIcon(MainPanelIcon icon) {
         p.drawLine(4, 15, 4, 20); p.drawLine(4, 20, 9, 20);
         p.drawLine(15, 20, 20, 20); p.drawLine(20, 20, 20, 15);
         break;
+    case MainPanelIcon::Headphones:
+        p.setBrush(Qt::NoBrush); p.drawArc(QRectF(3, 3, 18, 18), 0, 180 * 16);
+        p.drawRoundedRect(2, 11, 5, 8, 2, 2); p.drawRoundedRect(17, 11, 5, 8, 2, 2);
+        p.drawLine(19, 19, 16, 21); break;
+    case MainPanelIcon::VideoMode:
+        p.setBrush(Qt::NoBrush); p.drawRoundedRect(2, 5, 20, 14, 2, 2);
+        p.drawPolygon(QPolygonF{QPointF(9,8),QPointF(16,12),QPointF(9,16)}); break;
     case MainPanelIcon::Open:
         p.setPen(Qt::NoPen); p.drawRoundedRect(3, 6, 18, 14, 2, 2);
         p.setBrush(QColor("#222222")); p.drawRect(5, 10, 14, 8);
@@ -310,6 +318,8 @@ QIcon makeMainPanelIcon(MainPanelIcon icon) {
 QString mainPanelTextForIcon(MainPanelIcon icon) {
     switch (icon) {
     case MainPanelIcon::Fullscreen: return QStringLiteral("⛶");
+    case MainPanelIcon::Headphones: return QStringLiteral("Audio");
+    case MainPanelIcon::VideoMode: return QStringLiteral("Video");
     case MainPanelIcon::Open: return QStringLiteral("Open");
     case MainPanelIcon::Hardware: return QStringLiteral("SW");
     case MainPanelIcon::Cut: return QStringLiteral("AB Cut");
@@ -631,6 +641,33 @@ void MainWindow::buildUi() {
     m_videoWidget->installEventFilter(this);
     layout->addWidget(m_videoWidget, 1);
 
+    m_audioModeWidget = new QFrame(root);
+    m_audioModeWidget->setObjectName(QStringLiteral("audioModeWidget"));
+    m_audioModeWidget->setMinimumSize(320, 180);
+    m_audioModeWidget->setStyleSheet(QStringLiteral(
+        "QFrame#audioModeWidget{background:qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 #25212a,stop:0.55 #171a24,stop:1 #101820);}"
+        "QLabel{color:#f4f0e8;border:0;}"));
+    auto* audioLayout = new QVBoxLayout(m_audioModeWidget);
+    audioLayout->setContentsMargins(28, 22, 28, 22);
+    audioLayout->setSpacing(10);
+    audioLayout->addStretch(1);
+    m_audioTitleLabel = new QLabel(QStringLiteral("REX Player"), m_audioModeWidget);
+    m_audioTitleLabel->setAlignment(Qt::AlignCenter);
+    m_audioTitleLabel->setWordWrap(true);
+    m_audioTitleLabel->setStyleSheet(QStringLiteral("font-size:26px;font-weight:700;"));
+    audioLayout->addWidget(m_audioTitleLabel);
+    m_audioDetailsLabel = new QLabel(QStringLiteral("Audio playback"), m_audioModeWidget);
+    m_audioDetailsLabel->setAlignment(Qt::AlignCenter);
+    m_audioDetailsLabel->setStyleSheet(QStringLiteral("color:#c7c3bb;font-size:13px;"));
+    audioLayout->addWidget(m_audioDetailsLabel);
+    audioLayout->addStretch(1);
+    m_audioTimeLabel = new QLabel(QStringLiteral("00:00  /  00:00"), m_audioModeWidget);
+    m_audioTimeLabel->setAlignment(Qt::AlignCenter);
+    m_audioTimeLabel->setStyleSheet(QStringLiteral("color:#f4d66d;font-size:18px;font-weight:600;"));
+    audioLayout->addWidget(m_audioTimeLabel);
+    layout->addWidget(m_audioModeWidget, 1);
+    m_audioModeWidget->hide();
+
     // Fullscreen title-bar overlay: it sits above the video without taking
     // space from the playback viewport.
     m_fullscreenTitleBar = new QWidget(root);
@@ -745,12 +782,23 @@ void MainWindow::buildUi() {
     row1->setContentsMargins(0, 0, 0, 0);
     row1->setSpacing(10);
 
-    auto* fullscreenButton = new QPushButton(m_controls);
+    auto* modeButtons = new QWidget(m_controls);
+    auto* modeButtonsLayout = new QVBoxLayout(modeButtons);
+    modeButtonsLayout->setContentsMargins(0, 0, 0, 0);
+    modeButtonsLayout->setSpacing(1);
+    auto* fullscreenButton = new QPushButton(modeButtons);
     setMainPanelButtonIcon(fullscreenButton, MainPanelIcon::Fullscreen, QStringLiteral("Fullscreen"));
     fullscreenButton->setToolTip(QStringLiteral("Toggle fullscreen"));
     fullscreenButton->setFixedWidth(32);
     connect(fullscreenButton, &QPushButton::clicked, this, &MainWindow::toggleFullscreen);
-    row1->addWidget(fullscreenButton);
+    modeButtonsLayout->addWidget(fullscreenButton);
+    m_audioModeButton = new QPushButton(modeButtons);
+    setMainPanelButtonIcon(m_audioModeButton, MainPanelIcon::Headphones, QStringLiteral("Audio mode"));
+    m_audioModeButton->setToolTip(QStringLiteral("Switch to Audio Mode"));
+    m_audioModeButton->setFixedSize(34, 26);
+    connect(m_audioModeButton, &QPushButton::clicked, this, &MainWindow::toggleAudioMode);
+    modeButtonsLayout->addWidget(m_audioModeButton);
+    row1->addWidget(modeButtons);
 
     auto* open = new QPushButton(m_controls);
     setMainPanelButtonIcon(open, MainPanelIcon::Open, QStringLiteral("Open media"));
@@ -4052,6 +4100,10 @@ void MainWindow::pumpMpvEvents() {
             // used to rebuild the decoder for transform mode, and that reload
             // Preserve the requested rotation and flip state.
             if (m_videoTransformer) m_videoTransformer->apply();
+            m_hasVideoTrack = !getPropertyString("video-codec").trimmed().isEmpty();
+            setAudioMode(!m_hasVideoTrack);
+            if (m_audioModeButton) m_audioModeButton->setVisible(m_hasVideoTrack);
+            updateAudioModeInfo();
             // The video viewport is embedded in the Qt window, so mpv cannot
             // resize the parent window itself. Resize the normal window here
             // using mpv's actual display dimensions. This makes the windowed
@@ -4172,6 +4224,7 @@ void MainWindow::updatePlaybackUi() {
     m_timeLabel->setText(QStringLiteral("%1 / %2").arg(currentText, rightTime));
     m_currentTimeLabel->setText(currentText);
     m_progressTimeLabel->setText(rightTime);
+    updateAudioModeInfo();
     m_timeLabel->setVisible(!m_timerBesideProgress);
     m_currentTimeLabel->setVisible(m_timerBesideProgress);
     m_progressTimeLabel->setVisible(m_timerBesideProgress);
@@ -5049,6 +5102,48 @@ void MainWindow::toggleFullscreen() {
 }
 
 void MainWindow::setControlsVisible(bool visible) { if (m_controls) m_controls->setVisible(visible); }
+
+void MainWindow::toggleAudioMode() {
+    if (!m_hasVideoTrack) return;
+    setAudioMode(!m_audioModeActive);
+}
+
+void MainWindow::setAudioMode(bool enabled) {
+    m_audioModeActive = enabled;
+    if (m_videoWidget) m_videoWidget->setVisible(!enabled);
+    if (m_audioModeWidget) m_audioModeWidget->setVisible(enabled);
+    if (m_audioModeButton) {
+        const MainPanelIcon icon = enabled ? MainPanelIcon::VideoMode : MainPanelIcon::Headphones;
+        const QString tip = enabled ? QStringLiteral("Switch to Video Mode") : QStringLiteral("Switch to Audio Mode");
+        m_audioModeButton->setProperty("main-panel-icon", static_cast<int>(icon));
+        m_audioModeButton->setProperty("main-panel-text", mainPanelTextForIcon(icon));
+        m_audioModeButton->setToolTip(tip);
+        m_audioModeButton->setAccessibleName(tip);
+        if (m_mainPanelIcons) m_audioModeButton->setIcon(makeMainPanelIcon(icon));
+        else m_audioModeButton->setText(tip);
+    }
+    if (enabled) updateAudioModeInfo();
+}
+
+void MainWindow::updateAudioModeInfo() {
+    if (!m_mpv || !m_audioModeWidget) return;
+    QString title = getPropertyString("media-title").trimmed();
+    if (title.isEmpty()) title = getPropertyString("filename").trimmed();
+    if (title.isEmpty()) title = QStringLiteral("REX Player");
+    const QString codec = getPropertyString("audio-codec-name").trimmed().toUpper();
+    const QString sampleRate = getPropertyString("audio-params/samplerate").trimmed();
+    const QString channels = getPropertyString("audio-params/channel-count").trimmed();
+    const QString bitrate = getPropertyString("audio-bitrate").trimmed();
+    QStringList details;
+    if (!codec.isEmpty()) details << codec;
+    if (!bitrate.isEmpty()) details << QStringLiteral("%1 kb/s").arg(QString::number(bitrate.toDouble() / 1000.0, 'f', 0));
+    if (!sampleRate.isEmpty()) details << QStringLiteral("%1 kHz").arg(QString::number(sampleRate.toDouble() / 1000.0, 'f', 1));
+    if (!channels.isEmpty()) details << QStringLiteral("%1 ch").arg(channels);
+    m_audioTitleLabel->setText(title);
+    m_audioDetailsLabel->setText(details.isEmpty() ? QStringLiteral("Audio playback") : details.join(QStringLiteral("   •   ")));
+    m_audioTimeLabel->setText(QStringLiteral("%1  /  %2").arg(formatTime(getPropertyDouble("time-pos")), formatTime(getPropertyDouble("duration"))));
+}
+
 void MainWindow::togglePlaylist() {
     if (!m_playlistDock) return;
     m_playlistDock->setVisible(!m_playlistDock->isVisible());
