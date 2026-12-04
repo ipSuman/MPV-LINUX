@@ -5147,6 +5147,7 @@ void MainWindow::setAudioMode(bool enabled) {
     m_audioModeActive = enabled;
     if (m_videoWidget) m_videoWidget->setVisible(!enabled);
     if (m_audioModeWidget) m_audioModeWidget->setVisible(enabled);
+    if (enabled && m_playlistDock) m_playlistDock->hide();
     if (m_controls) {
         const auto controls = m_controls->findChildren<QWidget*>(QString(), Qt::FindDirectChildrenOnly);
         for (QWidget* control : controls) {
