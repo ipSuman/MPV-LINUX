@@ -995,7 +995,9 @@ void MainWindow::buildUi() {
     m_audioModeButton = new QPushButton(m_controls);
     setMainPanelButtonIcon(m_audioModeButton, MainPanelIcon::Headphones, QStringLiteral("Audio mode"));
     m_audioModeButton->setProperty("audio-mode-visible", true);
-    m_audioModeButton->setToolTip(QStringLiteral("Switch to Audio Mode"));
+    m_audioModeButton->setProperty("main-panel-text", QStringLiteral("Music Mode"));
+    if (!m_mainPanelIcons) m_audioModeButton->setText(QStringLiteral("Music Mode"));
+    m_audioModeButton->setToolTip(QStringLiteral("Switch to Music Mode"));
     m_audioModeButton->setFixedSize(34, 26);
     connect(m_audioModeButton, &QPushButton::clicked, this, &MainWindow::toggleAudioMode);
     row2->addWidget(m_audioModeButton);
@@ -1004,7 +1006,6 @@ void MainWindow::buildUi() {
     setMainPanelButtonIcon(controlsButton, MainPanelIcon::Controls, QStringLiteral("Controls settings"));
     controlsButton->setToolTip(QStringLiteral("Customize mouse and keyboard controls"));
     controlsButton->setProperty("audio-mode-visible", true);
-    controlsButton->hide();
     controlsButton->setStyleSheet(QStringLiteral("QPushButton{color:#22c55e;}"));
     connect(controlsButton, &QPushButton::clicked, this, &MainWindow::showControlsDialog);
     row2->addWidget(controlsButton);
