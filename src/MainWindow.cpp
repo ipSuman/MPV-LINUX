@@ -1084,7 +1084,6 @@ void MainWindow::buildUi() {
     auto* equalizerButton = new QPushButton(m_controls);
     setMainPanelButtonIcon(equalizerButton, MainPanelIcon::Equalizer, QStringLiteral("5-band sound equalizer"));
     equalizerButton->setProperty("audio-mode-visible", true);
-    equalizerButton->hide();
     equalizerButton->setToolTip(QStringLiteral("Open 5-band sound equalizer"));
     connect(equalizerButton, &QPushButton::clicked, this, &MainWindow::showEqualizerDialog);
     row2->addWidget(equalizerButton);
