@@ -270,7 +270,7 @@ QIcon makeMainPanelIcon(MainPanelIcon icon, const QColor& iconColor = QColor("#f
             p.drawRoundedRect(QRectF(-1.6, -10.5, 3.2, 5.0), 0.8, 0.8);
             p.restore();
         }
-        p.setPen(pen);
+        p.setPen(QPen(iconColor, 1.8));
         p.setBrush(Qt::NoBrush);
         p.drawEllipse(QPointF(0, 0), 7.2, 7.2);
         p.drawEllipse(QPointF(0, 0), 3.0, 3.0);
@@ -1004,6 +1004,7 @@ void MainWindow::buildUi() {
     setMainPanelButtonIcon(controlsButton, MainPanelIcon::Controls, QStringLiteral("Controls settings"));
     controlsButton->setToolTip(QStringLiteral("Customize mouse and keyboard controls"));
     controlsButton->setProperty("audio-mode-visible", true);
+    controlsButton->hide();
     controlsButton->setStyleSheet(QStringLiteral("QPushButton{color:#22c55e;}"));
     connect(controlsButton, &QPushButton::clicked, this, &MainWindow::showControlsDialog);
     row2->addWidget(controlsButton);
@@ -1054,6 +1055,7 @@ void MainWindow::buildUi() {
 
     m_loopButton = new QPushButton(m_controls);
     setMainPanelButtonIcon(m_loopButton, MainPanelIcon::Loop, QStringLiteral("Loop playlist"));
+    m_loopButton->setProperty("audio-mode-visible", true);
     m_loopButton->setCheckable(true);
     m_loopButton->setToolTip(QStringLiteral("Loop playlist"));
     m_loopButton->setStyleSheet(QStringLiteral("QPushButton:checked{background-color:#14532d;border:1px solid #166534;border-radius:4px;}"));
@@ -1067,6 +1069,7 @@ void MainWindow::buildUi() {
 
     m_shuffleButton = new QPushButton(m_controls);
     setMainPanelButtonIcon(m_shuffleButton, MainPanelIcon::Shuffle, QStringLiteral("Shuffle playlist"));
+    m_shuffleButton->setProperty("audio-mode-visible", true);
     m_shuffleButton->setCheckable(true);
     m_shuffleButton->setToolTip(QStringLiteral("Shuffle playlist"));
     m_shuffleButton->setStyleSheet(QStringLiteral("QPushButton:checked{background-color:#14532d;border:1px solid #166534;border-radius:4px;}"));
@@ -1081,6 +1084,7 @@ void MainWindow::buildUi() {
     auto* equalizerButton = new QPushButton(m_controls);
     setMainPanelButtonIcon(equalizerButton, MainPanelIcon::Equalizer, QStringLiteral("5-band sound equalizer"));
     equalizerButton->setProperty("audio-mode-visible", true);
+    equalizerButton->hide();
     equalizerButton->setToolTip(QStringLiteral("Open 5-band sound equalizer"));
     connect(equalizerButton, &QPushButton::clicked, this, &MainWindow::showEqualizerDialog);
     row2->addWidget(equalizerButton);
