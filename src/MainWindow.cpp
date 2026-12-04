@@ -1390,8 +1390,17 @@ void MainWindow::buildUi() {
     row2->addWidget(aboutButton);
 
     for (int i = 0; i < row2->count(); ++i) {
-        if (auto* button = qobject_cast<QPushButton*>(row2->itemAt(i)->widget()))
+        if (auto* button = qobject_cast<QPushButton*>(row2->itemAt(i)->widget())) {
             button->setProperty("second-row-control", true);
+            // Qt style sheets do not reliably re-evaluate dynamic-property selectors
+            // until the widget is polished again. Reapply the row-specific zero-right-
+            // padding rule now so a later layout/style pass cannot restore the gap.
+            if (QStyle* buttonStyle = button->style()) {
+                buttonStyle->unpolish(button);
+                buttonStyle->polish(button);
+            }
+            button->updateGeometry();
+        }
     }
     row2->setContentsMargins(0, 0, 0, 0);
     controlsLayout->setContentsMargins(8, 5, 0, 6);
