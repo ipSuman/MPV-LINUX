@@ -1029,6 +1029,7 @@ void MainWindow::buildUi() {
     m_audioModeVolumeMuteButton->setToolTip(QStringLiteral("Mute playback"));
     m_audioModeVolumeMuteButton->setFlat(true);
     m_audioModeVolumeMuteButton->setCursor(Qt::PointingHandCursor);
+    m_audioModeVolumeMuteButton->setVisible(false);
     connect(m_audioModeVolumeMuteButton, &QPushButton::clicked, this, &MainWindow::toggleMute);
     row2->addWidget(m_audioModeVolumeMuteButton);
 
@@ -1038,6 +1039,7 @@ void MainWindow::buildUi() {
     m_audioModeVolumeSlider->setRange(0, 100);
     m_audioModeVolumeSlider->setValue(60);
     m_audioModeVolumeSlider->setFixedWidth(140);
+    m_audioModeVolumeSlider->setVisible(false);
     connect(m_audioModeVolumeSlider, &QSlider::valueChanged, this, &MainWindow::setVolume);
     row2->addWidget(m_audioModeVolumeSlider);
 
