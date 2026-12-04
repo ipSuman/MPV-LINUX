@@ -782,23 +782,12 @@ void MainWindow::buildUi() {
     row1->setContentsMargins(0, 0, 0, 0);
     row1->setSpacing(10);
 
-    auto* modeButtons = new QWidget(m_controls);
-    auto* modeButtonsLayout = new QVBoxLayout(modeButtons);
-    modeButtonsLayout->setContentsMargins(0, 0, 0, 0);
-    modeButtonsLayout->setSpacing(11); // Keep the mode switch 10px farther below Fullscreen.
-    auto* fullscreenButton = new QPushButton(modeButtons);
+    auto* fullscreenButton = new QPushButton(m_controls);
     setMainPanelButtonIcon(fullscreenButton, MainPanelIcon::Fullscreen, QStringLiteral("Fullscreen"));
     fullscreenButton->setToolTip(QStringLiteral("Toggle fullscreen"));
     fullscreenButton->setFixedWidth(32);
     connect(fullscreenButton, &QPushButton::clicked, this, &MainWindow::toggleFullscreen);
-    modeButtonsLayout->addWidget(fullscreenButton);
-    m_audioModeButton = new QPushButton(modeButtons);
-    setMainPanelButtonIcon(m_audioModeButton, MainPanelIcon::Headphones, QStringLiteral("Audio mode"));
-    m_audioModeButton->setToolTip(QStringLiteral("Switch to Audio Mode"));
-    m_audioModeButton->setFixedSize(34, 26);
-    connect(m_audioModeButton, &QPushButton::clicked, this, &MainWindow::toggleAudioMode);
-    modeButtonsLayout->addWidget(m_audioModeButton);
-    row1->addWidget(modeButtons);
+    row1->addWidget(fullscreenButton);
 
     auto* open = new QPushButton(m_controls);
     setMainPanelButtonIcon(open, MainPanelIcon::Open, QStringLiteral("Open media"));
@@ -928,8 +917,15 @@ void MainWindow::buildUi() {
 
     auto* row2 = new QHBoxLayout();
     row2->setObjectName(QStringLiteral("mainPanelRow2"));
-    row2->setContentsMargins(42, 0, 0, 0);
+    row2->setContentsMargins(0, 0, 0, 0);
     row2->setSpacing(8);
+
+    m_audioModeButton = new QPushButton(m_controls);
+    setMainPanelButtonIcon(m_audioModeButton, MainPanelIcon::Headphones, QStringLiteral("Audio mode"));
+    m_audioModeButton->setToolTip(QStringLiteral("Switch to Audio Mode"));
+    m_audioModeButton->setFixedSize(34, 26);
+    connect(m_audioModeButton, &QPushButton::clicked, this, &MainWindow::toggleAudioMode);
+    row2->addWidget(m_audioModeButton);
 
     auto* controlsButton = new QPushButton(m_controls);
     setMainPanelButtonIcon(controlsButton, MainPanelIcon::Controls, QStringLiteral("Controls settings"));
