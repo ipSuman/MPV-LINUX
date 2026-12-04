@@ -154,11 +154,11 @@ void selectData(QComboBox* combo, const QVariant& value) {
 
 enum class MainPanelIcon {
     Fullscreen, Headphones, VideoMode, Open, Hardware, Cut, SaveAudio, Speed, Equalizer, Previous, SeekBack,
-    Play, Pause, SeekForward, Next, Tracks, Playlist, Menu, Controls, Display,
+    Play, Pause, SeekForward, Next, Tracks, Playlist, Menu, Controls, Loop, Shuffle, Display,
     Capture, Rotate, Crop, FlipH, FlipV, About, More, Speaker, MutedSpeaker
 };
 
-QIcon makeMainPanelIcon(MainPanelIcon icon) {
+QIcon makeMainPanelIcon(MainPanelIcon icon, const QColor& iconColor = QColor("#ffffff")) {
     QPixmap pixmap(24, 24);
     pixmap.fill(Qt::transparent);
     QPainter p(&pixmap);
@@ -263,7 +263,7 @@ QIcon makeMainPanelIcon(MainPanelIcon icon) {
         p.save();
         p.translate(12, 12);
         p.setPen(Qt::NoPen);
-        p.setBrush(QColor("#ffffff"));
+        p.setBrush(iconColor);
         for (int tooth = 0; tooth < 8; ++tooth) {
             p.save();
             p.rotate(tooth * 45.0);
@@ -275,6 +275,18 @@ QIcon makeMainPanelIcon(MainPanelIcon icon) {
         p.drawEllipse(QPointF(0, 0), 7.2, 7.2);
         p.drawEllipse(QPointF(0, 0), 3.0, 3.0);
         p.restore();
+        break;
+    case MainPanelIcon::Loop:
+        p.setPen(pen); p.setBrush(Qt::NoBrush);
+        p.drawArc(QRectF(3, 4, 18, 16), 35 * 16, 285 * 16);
+        p.drawPolygon(QPolygonF{QPointF(17, 3), QPointF(22, 5), QPointF(18, 9)});
+        break;
+    case MainPanelIcon::Shuffle:
+        p.setPen(pen); p.setBrush(Qt::NoBrush);
+        p.drawLine(4, 6, 8, 6); p.drawLine(8, 6, 16, 18); p.drawLine(16, 18, 21, 18);
+        p.drawLine(4, 18, 8, 18); p.drawLine(8, 18, 16, 6); p.drawLine(16, 6, 21, 6);
+        p.drawLine(17, 3, 21, 6); p.drawLine(17, 9, 21, 6);
+        p.drawLine(17, 15, 21, 18); p.drawLine(17, 21, 21, 18);
         break;
     case MainPanelIcon::Display:
         p.setBrush(Qt::NoBrush); p.drawRoundedRect(3,4,18,14,2,2); p.drawLine(8,21,16,21); p.drawLine(12,18,12,21); break;
@@ -342,6 +354,8 @@ QString mainPanelTextForIcon(MainPanelIcon icon) {
     case MainPanelIcon::Playlist: return QStringLiteral("Playlist");
     case MainPanelIcon::Menu: return QStringLiteral("☰");
     case MainPanelIcon::Controls: return QStringLiteral("Controls");
+    case MainPanelIcon::Loop: return QStringLiteral("Loop");
+    case MainPanelIcon::Shuffle: return QStringLiteral("Shuffle");
     case MainPanelIcon::Display: return QStringLiteral("Display");
     case MainPanelIcon::Capture: return QStringLiteral("Capture");
     case MainPanelIcon::Rotate: return QStringLiteral("Rotate");
@@ -362,7 +376,7 @@ void setMainPanelButtonIcon(QPushButton* button, MainPanelIcon icon, const QStri
     button->setProperty("main-panel-icon", static_cast<int>(icon));
     button->setProperty("main-panel-text", mainPanelTextForIcon(icon));
     button->setText(QString());
-    button->setIcon(makeMainPanelIcon(icon));
+    button->setIcon(makeMainPanelIcon(icon, icon == MainPanelIcon::Controls ? QColor("#22c55e") : QColor("#ffffff")));
     button->setIconSize(QSize(20, 20));
     button->setFixedSize(34, 30);
     button->setToolTip(tooltip);
@@ -989,6 +1003,8 @@ void MainWindow::buildUi() {
     auto* controlsButton = new QPushButton(m_controls);
     setMainPanelButtonIcon(controlsButton, MainPanelIcon::Controls, QStringLiteral("Controls settings"));
     controlsButton->setToolTip(QStringLiteral("Customize mouse and keyboard controls"));
+    controlsButton->setProperty("audio-mode-visible", true);
+    controlsButton->setStyleSheet(QStringLiteral("QPushButton{color:#22c55e;}"));
     connect(controlsButton, &QPushButton::clicked, this, &MainWindow::showControlsDialog);
     row2->addWidget(controlsButton);
 
@@ -1032,6 +1048,36 @@ void MainWindow::buildUi() {
     connect(flipVerticalButton, &QPushButton::clicked, this, &MainWindow::toggleFlipVertical);
     row2->addWidget(flipVerticalButton);
 
+
+
+    row2->addStretch(1);
+
+    m_loopButton = new QPushButton(m_controls);
+    setMainPanelButtonIcon(m_loopButton, MainPanelIcon::Loop, QStringLiteral("Loop playlist"));
+    m_loopButton->setCheckable(true);
+    m_loopButton->setToolTip(QStringLiteral("Loop playlist"));
+    m_loopButton->setStyleSheet(QStringLiteral("QPushButton:checked{background-color:#14532d;border:1px solid #166534;border-radius:4px;}"));
+    connect(m_loopButton, &QPushButton::toggled, this, [this](bool enabled) {
+        m_loopEnabled = enabled;
+        const char* argsOn[] = {"set", "loop-playlist", "inf", nullptr};
+        const char* argsOff[] = {"set", "loop-playlist", "no", nullptr};
+        command(enabled ? argsOn : argsOff);
+    });
+    row2->addWidget(m_loopButton);
+
+    m_shuffleButton = new QPushButton(m_controls);
+    setMainPanelButtonIcon(m_shuffleButton, MainPanelIcon::Shuffle, QStringLiteral("Shuffle playlist"));
+    m_shuffleButton->setCheckable(true);
+    m_shuffleButton->setToolTip(QStringLiteral("Shuffle playlist"));
+    m_shuffleButton->setStyleSheet(QStringLiteral("QPushButton:checked{background-color:#14532d;border:1px solid #166534;border-radius:4px;}"));
+    connect(m_shuffleButton, &QPushButton::toggled, this, [this](bool enabled) {
+        m_shuffleEnabled = enabled;
+        const char* argsOn[] = {"playlist-shuffle", nullptr};
+        const char* argsOff[] = {"playlist-unshuffle", nullptr};
+        command(enabled ? argsOn : argsOff);
+    });
+    row2->addWidget(m_shuffleButton);
+
     auto* equalizerButton = new QPushButton(m_controls);
     setMainPanelButtonIcon(equalizerButton, MainPanelIcon::Equalizer, QStringLiteral("5-band sound equalizer"));
     equalizerButton->setProperty("audio-mode-visible", true);
@@ -1039,7 +1085,11 @@ void MainWindow::buildUi() {
     connect(equalizerButton, &QPushButton::clicked, this, &MainWindow::showEqualizerDialog);
     row2->addWidget(equalizerButton);
 
-    row2->addStretch(1);
+    auto* aboutButton = new QPushButton(m_controls);
+    setMainPanelButtonIcon(aboutButton, MainPanelIcon::About, QStringLiteral("About REX Player"));
+    aboutButton->setToolTip(QStringLiteral("About REX Player"));
+    aboutButton->setProperty("audio-mode-visible", false);
+    row2->addWidget(aboutButton);
 
     m_audioModeVolumeMuteButton = new QPushButton(QStringLiteral("Volume"), m_controls);
     m_audioModeVolumeMuteButton->setObjectName(QStringLiteral("audioModeMuteButton"));
@@ -1062,9 +1112,6 @@ void MainWindow::buildUi() {
     row2->addWidget(m_audioModeVolumeSlider);
 
 
-    auto* aboutButton = new QPushButton(m_controls);
-    setMainPanelButtonIcon(aboutButton, MainPanelIcon::About, QStringLiteral("About REX Player"));
-    aboutButton->setToolTip(QStringLiteral("About REX Player"));
     connect(aboutButton, &QPushButton::clicked, this, [this] {
         QDialog dialog(this);
         dialog.setWindowTitle(QStringLiteral("About REX Player"));
@@ -1446,7 +1493,7 @@ void MainWindow::applyMainPanelButtonMode() {
 
         if (m_mainPanelIcons) {
             button->setText(QString());
-            button->setIcon(makeMainPanelIcon(icon));
+            button->setIcon(makeMainPanelIcon(icon, icon == MainPanelIcon::Controls ? QColor("#22c55e") : QColor("#ffffff")));
             button->setIconSize(QSize(m_mainPanelIconSize, m_mainPanelIconSize));
             const QSize iconButtonSize(m_mainPanelIconSize + 14,
                                        std::max(30, m_mainPanelIconSize + 10));
