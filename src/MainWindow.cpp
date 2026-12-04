@@ -763,7 +763,6 @@ void MainWindow::buildUi() {
         "QLabel{color:#ddd;}"));
     m_controls->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     auto* controlsLayout = new QVBoxLayout(m_controls);
-    // Expand across the full window and keep the second row flush with its right edge.
     controlsLayout->setContentsMargins(8, 5, 0, 6);
     controlsLayout->setSpacing(3);
 
