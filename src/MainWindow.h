@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QMainWindow>
+#include <QSize>
 #include <QStringList>
 #include <atomic>
 #include <QPointF>
@@ -257,6 +258,8 @@ private:
     double m_abLoopEnd = -1.0;
     bool m_showRemainingTime = false;
     bool m_audioModeActive = false;
+    QSize m_preAudioModeSize;
+    bool m_audioModeSavedWindowSize = false;
     bool m_hasVideoTrack = false;
     bool m_showFullscreenTitleBar = true;
     qint64 m_lastPlaylistMissingCheckMs = 0;
