@@ -763,7 +763,7 @@ void MainWindow::buildUi() {
         "QLabel{color:#ddd;}"));
     m_controls->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     auto* controlsLayout = new QVBoxLayout(m_controls);
-    controlsLayout->setContentsMargins(8, 5, 0, 6);
+    controlsLayout->setContentsMargins(8, 5, 8, 6);
     controlsLayout->setSpacing(3);
 
     auto* progressRow = new QHBoxLayout();
@@ -1403,7 +1403,7 @@ void MainWindow::buildUi() {
         }
     }
     row2->setContentsMargins(0, 0, 0, 0);
-    controlsLayout->setContentsMargins(8, 5, 0, 6);
+    controlsLayout->setContentsMargins(8, 5, 8, 6);
 
     controlsLayout->addLayout(row1);
     controlsLayout->addLayout(row2);
