@@ -5144,6 +5144,7 @@ void MainWindow::toggleAudioMode() {
 }
 
 void MainWindow::setAudioMode(bool enabled) {
+    const bool wasAudioModeActive = m_audioModeActive;
     m_audioModeActive = enabled;
     if (m_videoWidget) m_videoWidget->setVisible(!enabled);
     if (m_audioModeWidget) m_audioModeWidget->setVisible(enabled);
@@ -5151,8 +5152,15 @@ void MainWindow::setAudioMode(bool enabled) {
     if (m_controls) {
         const auto controls = m_controls->findChildren<QWidget*>(QString(), Qt::FindDirectChildrenOnly);
         for (QWidget* control : controls) {
-            const bool allowedInAudioMode = control->property("audio-mode-visible").toBool();
-            control->setVisible(!enabled || allowedInAudioMode);
+            if (enabled) {
+                if (!wasAudioModeActive)
+                    control->setProperty("audio-mode-was-hidden", control->isHidden());
+                control->setVisible(control->property("audio-mode-visible").toBool());
+            } else if (wasAudioModeActive &&
+                       control->property("audio-mode-was-hidden").isValid()) {
+                control->setVisible(!control->property("audio-mode-was-hidden").toBool());
+                control->setProperty("audio-mode-was-hidden", QVariant());
+            }
         }
     }
     if (m_audioModeButton) {
