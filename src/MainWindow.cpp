@@ -905,6 +905,18 @@ void MainWindow::buildUi() {
     connect(tracks, &QPushButton::clicked, this, &MainWindow::showTracksMenu);
     row1->addWidget(tracks);
 
+    m_cropButton = new QPushButton(m_controls);
+    setMainPanelButtonIcon(m_cropButton, MainPanelIcon::Crop, QStringLiteral("Crop"));
+    m_cropButton->setCheckable(true);
+    m_cropButton->setToolTip(QStringLiteral("Crop video: click to enable/disable; right-click to adjust"));
+    connect(m_cropButton, &QPushButton::clicked, this, [this](bool enabled) {
+        m_cropEnabled = enabled;
+        if (enabled) showCropDialog(); else clearVideoCrop();
+    });
+    m_cropButton->setContextMenuPolicy(Qt::CustomContextMenu);
+    connect(m_cropButton, &QPushButton::customContextMenuRequested, this, [this](const QPoint&) { showCropDialog(); });
+    row1->addWidget(m_cropButton);
+
     auto* playlistButton = new QPushButton(m_controls);
     setMainPanelButtonIcon(playlistButton, MainPanelIcon::Playlist, QStringLiteral("Playlist"));
     playlistButton->setToolTip(QStringLiteral("Show playlist"));
@@ -937,18 +949,6 @@ void MainWindow::buildUi() {
         menu.exec(playlistButton->mapToGlobal(QPoint(0, playlistButton->height())));
     });
     row1->addWidget(playlistButton);
-
-    m_cropButton = new QPushButton(m_controls);
-    setMainPanelButtonIcon(m_cropButton, MainPanelIcon::Crop, QStringLiteral("Crop"));
-    m_cropButton->setCheckable(true);
-    m_cropButton->setToolTip(QStringLiteral("Crop video: click to enable/disable; right-click to adjust"));
-    connect(m_cropButton, &QPushButton::clicked, this, [this](bool enabled) {
-        m_cropEnabled = enabled;
-        if (enabled) showCropDialog(); else clearVideoCrop();
-    });
-    m_cropButton->setContextMenuPolicy(Qt::CustomContextMenu);
-    connect(m_cropButton, &QPushButton::customContextMenuRequested, this, [this](const QPoint&) { showCropDialog(); });
-    row1->addWidget(m_cropButton);
 
     auto* menu = new QPushButton(m_controls);
     setMainPanelButtonIcon(menu, MainPanelIcon::More, QStringLiteral("Info"));
@@ -1023,6 +1023,8 @@ void MainWindow::buildUi() {
     connect(equalizerButton, &QPushButton::clicked, this, &MainWindow::showEqualizerDialog);
     row2->addWidget(equalizerButton);
 
+    row2->addStretch(1);
+
     m_audioModeVolumeMuteButton = new QPushButton(QStringLiteral("Volume"), m_controls);
     m_audioModeVolumeMuteButton->setObjectName(QStringLiteral("audioModeMuteButton"));
     m_audioModeVolumeMuteButton->setProperty("audio-mode-visible", true);
@@ -1043,7 +1045,6 @@ void MainWindow::buildUi() {
     connect(m_audioModeVolumeSlider, &QSlider::valueChanged, this, &MainWindow::setVolume);
     row2->addWidget(m_audioModeVolumeSlider);
 
-    row2->addStretch(1);
 
     auto* aboutButton = new QPushButton(m_controls);
     setMainPanelButtonIcon(aboutButton, MainPanelIcon::About, QStringLiteral("About REX Player"));
@@ -5213,13 +5214,14 @@ void MainWindow::setAudioMode(bool enabled) {
     if (m_audioModeButton) {
         m_audioModeButton->setVisible(!enabled || m_hasVideoTrack);
         const MainPanelIcon icon = enabled ? MainPanelIcon::VideoMode : MainPanelIcon::Headphones;
-        const QString tip = enabled ? QStringLiteral("Switch to Video Mode") : QStringLiteral("Switch to Audio Mode");
+        const QString label = enabled ? QStringLiteral("Video Mode") : QStringLiteral("Music Mode");
+        const QString tip = enabled ? QStringLiteral("Switch to Video Mode") : QStringLiteral("Switch to Music Mode");
         m_audioModeButton->setProperty("main-panel-icon", static_cast<int>(icon));
-        m_audioModeButton->setProperty("main-panel-text", mainPanelTextForIcon(icon));
+        m_audioModeButton->setProperty("main-panel-text", label);
         m_audioModeButton->setToolTip(tip);
-        m_audioModeButton->setAccessibleName(tip);
+        m_audioModeButton->setAccessibleName(label);
         if (m_mainPanelIcons) m_audioModeButton->setIcon(makeMainPanelIcon(icon));
-        else m_audioModeButton->setText(tip);
+        else m_audioModeButton->setText(label);
     }
     if (enabled) updateAudioModeInfo();
 }
