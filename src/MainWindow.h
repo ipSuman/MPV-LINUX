@@ -189,6 +189,8 @@ private:
     QSlider* m_seekSlider = nullptr;
     QSlider* m_volumeSlider = nullptr;
     QPushButton* m_volumeMuteButton = nullptr;
+    QPushButton* m_audioModeVolumeMuteButton = nullptr;
+    QSlider* m_audioModeVolumeSlider = nullptr;
     QLabel* m_timeLabel = nullptr;
     QLabel* m_currentTimeLabel = nullptr;
     QLabel* m_progressTimeLabel = nullptr;
