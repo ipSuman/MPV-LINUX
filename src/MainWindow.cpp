@@ -761,7 +761,8 @@ void MainWindow::buildUi() {
         "QSlider::handle:horizontal{width:12px;margin:-4px 0;border-radius:6px;background:#ddd;}"
         "QLabel{color:#ddd;}"));
     auto* controlsLayout = new QVBoxLayout(m_controls);
-    controlsLayout->setContentsMargins(8, 5, 8, 6);
+    // Let the Video Mode second-row controls reach the right edge of the window.
+    controlsLayout->setContentsMargins(8, 5, 0, 6);
     controlsLayout->setSpacing(3);
 
     auto* progressRow = new QHBoxLayout();
@@ -1055,15 +1056,15 @@ void MainWindow::buildUi() {
     row2->addStretch(1);
 
     m_loopButton = new QPushButton(m_controls);
-    setMainPanelButtonIcon(m_loopButton, MainPanelIcon::Loop, QStringLiteral("Loop playlist"));
+    setMainPanelButtonIcon(m_loopButton, MainPanelIcon::Loop, QStringLiteral("Loop current media"));
     m_loopButton->setProperty("audio-mode-visible", true);
     m_loopButton->setCheckable(true);
-    m_loopButton->setToolTip(QStringLiteral("Loop playlist"));
+    m_loopButton->setToolTip(QStringLiteral("Loop the current video or audio only"));
     m_loopButton->setStyleSheet(QStringLiteral("QPushButton:checked{background-color:#14532d;border:1px solid #166534;border-radius:4px;}"));
     connect(m_loopButton, &QPushButton::toggled, this, [this](bool enabled) {
         m_loopEnabled = enabled;
-        const char* argsOn[] = {"set", "loop-playlist", "inf", nullptr};
-        const char* argsOff[] = {"set", "loop-playlist", "no", nullptr};
+        const char* argsOn[] = {"set", "loop-file", "inf", nullptr};
+        const char* argsOff[] = {"set", "loop-file", "no", nullptr};
         command(enabled ? argsOn : argsOff);
     });
     row2->addWidget(m_loopButton);
@@ -2539,14 +2540,31 @@ void MainWindow::playPlaylistIndex(int index, bool promptResume) {
     if (!m_playlistController || !m_playlist || index < 0 || index >= m_playlistController->count()) return;
     saveCurrentPlaybackPosition();
 
+    // Skip entries that have disappeared since they were added to the playlist.
+    // Keep scanning forward so one missing item never blocks the remaining queue.
+    QString path;
+    int playableIndex = index;
+    for (; playableIndex < m_playlistController->count(); ++playableIndex) {
+        path = m_playlistController->pathAt(playableIndex);
+        if (!path.isEmpty() && QFileInfo(path).isFile()) break;
+
+        const QString missingName = QFileInfo(path).fileName().isEmpty()
+            ? QStringLiteral("Unknown file") : QFileInfo(path).fileName();
+        const QString notice = QStringLiteral("Missing file skipped: %1").arg(missingName);
+        showPlaybackOsd(notice);
+        m_runtimeLogger->append(QStringLiteral("PLAYLIST SKIP MISSING: %1").arg(path));
+    }
+    if (playableIndex >= m_playlistController->count()) {
+        m_runtimeLogger->append(QStringLiteral("PLAYLIST: no playable items remain after index %1").arg(index));
+        return;
+    }
+
     // A newly selected file starts with normal hardware decoding and
     // no manual rotation or flip transforms.
     if (m_videoTransformer) m_videoTransformer->reset();
 
-    const QString path = m_playlistController->pathAt(index);
-    if (path.isEmpty() || !QFileInfo::exists(path)) return;
-    m_playlistController->setCurrentIndex(index);
-    m_playlist->setCurrentRow(index);
+    m_playlistController->setCurrentIndex(playableIndex);
+    m_playlist->setCurrentRow(playableIndex);
     updatePlaylistCurrentRowStyle();
     const QByteArray encoded = path.toUtf8();
     const char* args[] = {"loadfile", encoded.constData(), "replace", nullptr};
@@ -4316,6 +4334,19 @@ void MainWindow::pumpMpvEvents() {
             }
         } else if (event->event_id == MPV_EVENT_END_FILE) {
             auto* end = static_cast<mpv_event_end_file*>(event->data);
+            if (end && end->reason == MPV_END_FILE_REASON_ERROR &&
+                m_playlistController && m_playlistController->currentIndex() >= 0) {
+                const QString failedPath = m_playlistController->pathAt(m_playlistController->currentIndex());
+                if (!failedPath.isEmpty() && !QFileInfo(failedPath).isFile()) {
+                    const QString missingName = QFileInfo(failedPath).fileName();
+                    showPlaybackOsd(QStringLiteral("Missing file skipped: %1").arg(missingName));
+                    m_runtimeLogger->append(QStringLiteral("PLAYLIST LOAD ERROR — missing file: %1").arg(failedPath));
+                    const int next = m_playlistController->nextIndex();
+                    if (next >= 0) playPlaylistIndex(next, false);
+                    else if (m_playlistController->autoplay() && m_playlistController->loop() &&
+                             m_playlistController->count() > 0) playPlaylistIndex(0, false);
+                }
+            }
             if (end && end->reason == MPV_END_FILE_REASON_EOF) {
                 // Release the display inhibitor immediately at EOF.
                 updatePlaybackInhibit(false);
