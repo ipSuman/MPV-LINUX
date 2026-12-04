@@ -147,6 +147,9 @@ private:
     QString formatTime(double seconds) const;
     void setControlsVisible(bool visible);
     void toggleFullscreen();
+    void toggleAudioMode();
+    void setAudioMode(bool enabled);
+    void updateAudioModeInfo();
     void resizeWindowForVideoAspect();
     void showDisplayDialog();
     void showCropDialog();
@@ -169,6 +172,11 @@ private:
     QTimer m_uiTimer;
     QWidget* m_rootWidget = nullptr;
     QWidget* m_videoWidget = nullptr;
+    QWidget* m_audioModeWidget = nullptr;
+    QLabel* m_audioTitleLabel = nullptr;
+    QLabel* m_audioDetailsLabel = nullptr;
+    QLabel* m_audioTimeLabel = nullptr;
+    QPushButton* m_audioModeButton = nullptr;
     QWidget* m_controls = nullptr;
     QWidget* m_fullscreenTitleBar = nullptr;
     QLabel* m_fullscreenTitleLabel = nullptr;
@@ -248,6 +256,8 @@ private:
     double m_abLoopStart = -1.0;
     double m_abLoopEnd = -1.0;
     bool m_showRemainingTime = false;
+    bool m_audioModeActive = false;
+    bool m_hasVideoTrack = false;
     bool m_showFullscreenTitleBar = true;
     qint64 m_lastPlaylistMissingCheckMs = 0;
     bool m_timerBesideProgress = false;
