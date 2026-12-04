@@ -991,7 +991,6 @@ void MainWindow::buildUi() {
     row2->setObjectName(QStringLiteral("mainPanelRow2"));
     row2->setContentsMargins(0, 0, 0, 0);
     row2->setSpacing(8);
-    row2->setAlignment(Qt::AlignVCenter);
 
     m_audioModeButton = new QPushButton(m_controls);
     setMainPanelButtonIcon(m_audioModeButton, MainPanelIcon::Headphones, QStringLiteral("Audio mode"));
