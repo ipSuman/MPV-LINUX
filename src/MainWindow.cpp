@@ -760,8 +760,9 @@ void MainWindow::buildUi() {
         "QSlider::groove:horizontal{height:4px;background:#555;border-radius:2px;}"
         "QSlider::handle:horizontal{width:12px;margin:-4px 0;border-radius:6px;background:#ddd;}"
         "QLabel{color:#ddd;}"));
+    m_controls->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     auto* controlsLayout = new QVBoxLayout(m_controls);
-    // Let the Video Mode second-row controls reach the right edge of the window.
+    // Expand across the full window and keep the second row flush with its right edge.
     controlsLayout->setContentsMargins(8, 5, 0, 6);
     controlsLayout->setSpacing(3);
 
@@ -930,8 +931,6 @@ void MainWindow::buildUi() {
     });
     m_cropButton->setContextMenuPolicy(Qt::CustomContextMenu);
     connect(m_cropButton, &QPushButton::customContextMenuRequested, this, [this](const QPoint&) { showCropDialog(); });
-    row1->addWidget(m_cropButton);
-
     auto* playlistButton = new QPushButton(m_controls);
     setMainPanelButtonIcon(playlistButton, MainPanelIcon::Playlist, QStringLiteral("Playlist"));
     playlistButton->setToolTip(QStringLiteral("Show playlist"));
@@ -992,6 +991,7 @@ void MainWindow::buildUi() {
     row2->setObjectName(QStringLiteral("mainPanelRow2"));
     row2->setContentsMargins(0, 0, 0, 0);
     row2->setSpacing(8);
+    row2->setAlignment(Qt::AlignVCenter);
 
     m_audioModeButton = new QPushButton(m_controls);
     setMainPanelButtonIcon(m_audioModeButton, MainPanelIcon::Headphones, QStringLiteral("Audio mode"));
@@ -1022,6 +1022,8 @@ void MainWindow::buildUi() {
     captureButton->setToolTip(QStringLiteral("Save the current video frame as a screenshot"));
     connect(captureButton, &QPushButton::clicked, this, &MainWindow::captureScreenshot);
     row2->addWidget(captureButton);
+
+    row2->addWidget(m_cropButton);
 
     m_rotateButton = new QPushButton(m_controls);
     setMainPanelButtonIcon(m_rotateButton, MainPanelIcon::Rotate, QStringLiteral("Rotate video 90 degrees"));
