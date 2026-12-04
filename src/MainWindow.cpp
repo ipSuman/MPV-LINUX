@@ -858,15 +858,9 @@ void MainWindow::buildUi() {
     });
     row1->addWidget(m_seekBackButton);
 
-    m_playButton = new QPushButton(m_controls);
-    setMainPanelButtonIcon(m_playButton, MainPanelIcon::Play, QStringLiteral("Play / Pause"));
-    m_playButton->setProperty("audio-mode-visible", true);
-    m_playButton->setToolTip(QStringLiteral("Play / pause"));
-    connect(m_playButton, &QPushButton::clicked, this, &MainWindow::togglePause);
-    row1->addWidget(m_playButton);
-
     m_seekForwardButton = new QPushButton(m_controls);
     setMainPanelButtonIcon(m_seekForwardButton, MainPanelIcon::SeekForward, QStringLiteral("Seek forward"));
+    m_seekForwardButton->setProperty("audio-mode-visible", true);
     m_seekForwardButton->setToolTip(QStringLiteral("Seek forward 10 seconds"));
     connect(m_seekForwardButton, &QPushButton::clicked, this, [this] {
         const char* args[] = {"seek", "10", "relative", "exact", nullptr};
@@ -874,6 +868,13 @@ void MainWindow::buildUi() {
         if (m_showSeekOsd) showSeekPlaybackOsd(10);
     });
     row1->addWidget(m_seekForwardButton);
+
+    m_playButton = new QPushButton(m_controls);
+    setMainPanelButtonIcon(m_playButton, MainPanelIcon::Play, QStringLiteral("Play / Pause"));
+    m_playButton->setProperty("audio-mode-visible", true);
+    m_playButton->setToolTip(QStringLiteral("Play / pause"));
+    connect(m_playButton, &QPushButton::clicked, this, &MainWindow::togglePause);
+    row1->addWidget(m_playButton);
 
     m_nextButton = new QPushButton(m_controls);
     setMainPanelButtonIcon(m_nextButton, MainPanelIcon::Next, QStringLiteral("Next"));
@@ -4268,7 +4269,8 @@ void MainWindow::updatePlaybackUi() {
     m_progressTimeLabel->setText(rightTime);
     updateAudioModeInfo();
     m_timeLabel->setVisible(!m_timerBesideProgress);
-    m_currentTimeLabel->setVisible(m_timerBesideProgress);
+    // The elapsed-time clock at the lower-left is intentionally hidden in Audio Mode.
+    m_currentTimeLabel->setVisible(m_timerBesideProgress && !m_audioModeActive);
     m_progressTimeLabel->setVisible(m_timerBesideProgress);
     updatePlayButton(paused != 0);
     int muted = 0;
@@ -5152,6 +5154,14 @@ void MainWindow::toggleAudioMode() {
 
 void MainWindow::setAudioMode(bool enabled) {
     const bool wasAudioModeActive = m_audioModeActive;
+    if (enabled && !wasAudioModeActive && !isFullScreen() && !isMaximized() && !isMinimized()) {
+        m_preAudioModeSize = size();
+        m_audioModeSavedWindowSize = true;
+        resize(500, 300);
+    } else if (!enabled && wasAudioModeActive && m_audioModeSavedWindowSize) {
+        resize(m_preAudioModeSize);
+        m_audioModeSavedWindowSize = false;
+    }
     m_audioModeActive = enabled;
     if (m_videoWidget) m_videoWidget->setVisible(!enabled);
     if (m_audioModeWidget) m_audioModeWidget->setVisible(enabled);
