@@ -858,6 +858,13 @@ void MainWindow::buildUi() {
     });
     row1->addWidget(m_seekBackButton);
 
+    m_playButton = new QPushButton(m_controls);
+    setMainPanelButtonIcon(m_playButton, MainPanelIcon::Play, QStringLiteral("Play / Pause"));
+    m_playButton->setProperty("audio-mode-visible", true);
+    m_playButton->setToolTip(QStringLiteral("Play / pause"));
+    connect(m_playButton, &QPushButton::clicked, this, &MainWindow::togglePause);
+    row1->addWidget(m_playButton);
+
     m_seekForwardButton = new QPushButton(m_controls);
     setMainPanelButtonIcon(m_seekForwardButton, MainPanelIcon::SeekForward, QStringLiteral("Seek forward"));
     m_seekForwardButton->setProperty("audio-mode-visible", true);
@@ -868,13 +875,6 @@ void MainWindow::buildUi() {
         if (m_showSeekOsd) showSeekPlaybackOsd(10);
     });
     row1->addWidget(m_seekForwardButton);
-
-    m_playButton = new QPushButton(m_controls);
-    setMainPanelButtonIcon(m_playButton, MainPanelIcon::Play, QStringLiteral("Play / Pause"));
-    m_playButton->setProperty("audio-mode-visible", true);
-    m_playButton->setToolTip(QStringLiteral("Play / pause"));
-    connect(m_playButton, &QPushButton::clicked, this, &MainWindow::togglePause);
-    row1->addWidget(m_playButton);
 
     m_nextButton = new QPushButton(m_controls);
     setMainPanelButtonIcon(m_nextButton, MainPanelIcon::Next, QStringLiteral("Next"));
@@ -1022,6 +1022,24 @@ void MainWindow::buildUi() {
     equalizerButton->setToolTip(QStringLiteral("Open 5-band sound equalizer"));
     connect(equalizerButton, &QPushButton::clicked, this, &MainWindow::showEqualizerDialog);
     row2->addWidget(equalizerButton);
+
+    m_audioModeVolumeMuteButton = new QPushButton(QStringLiteral("Volume"), m_controls);
+    m_audioModeVolumeMuteButton->setObjectName(QStringLiteral("audioModeMuteButton"));
+    m_audioModeVolumeMuteButton->setProperty("audio-mode-visible", true);
+    m_audioModeVolumeMuteButton->setToolTip(QStringLiteral("Mute playback"));
+    m_audioModeVolumeMuteButton->setFlat(true);
+    m_audioModeVolumeMuteButton->setCursor(Qt::PointingHandCursor);
+    connect(m_audioModeVolumeMuteButton, &QPushButton::clicked, this, &MainWindow::toggleMute);
+    row2->addWidget(m_audioModeVolumeMuteButton);
+
+    m_audioModeVolumeSlider = new QSlider(Qt::Horizontal, m_controls);
+    m_audioModeVolumeSlider->setObjectName(QStringLiteral("audioModeVolumeSlider"));
+    m_audioModeVolumeSlider->setProperty("audio-mode-visible", true);
+    m_audioModeVolumeSlider->setRange(0, 100);
+    m_audioModeVolumeSlider->setValue(60);
+    m_audioModeVolumeSlider->setFixedWidth(140);
+    connect(m_audioModeVolumeSlider, &QSlider::valueChanged, this, &MainWindow::setVolume);
+    row2->addWidget(m_audioModeVolumeSlider);
 
     row2->addStretch(1);
 
@@ -2590,7 +2608,7 @@ void MainWindow::setPropertyDouble(const char* name, double value) {
 void MainWindow::updateSeekButtonLabels() { if (!m_seekBackButton || !m_seekForwardButton) return; m_seekBackButton->setToolTip(QStringLiteral("Seek backward")); m_seekForwardButton->setToolTip(QStringLiteral("Seek forward")); }
 void MainWindow::adjustVideoZoom(double amount) { setPropertyDouble("video-zoom", std::clamp(getPropertyDouble("video-zoom") + amount, -2.0, 3.0)); }
 void MainWindow::resizeWindowForVideoAspect() {
-    if (!m_mpv || isFullScreen() || isMaximized() || isMinimized() || !m_videoWidget) return;
+    if (m_audioModeActive || !m_mpv || isFullScreen() || isMaximized() || isMinimized() || !m_videoWidget) return;
 
     int64_t displayWidth = 0;
     int64_t displayHeight = 0;
@@ -4276,6 +4294,9 @@ void MainWindow::updatePlaybackUi() {
     int muted = 0;
     if (mpv_get_property(m_mpv, "mute", MPV_FORMAT_FLAG, &muted) < 0) muted = 0;
     updateVolumeMuteButton(muted != 0);
+    const int volume = static_cast<int>(std::clamp(getPropertyDouble("volume"), 0.0, 100.0));
+    if (m_audioModeVolumeSlider && m_audioModeVolumeSlider->value() != volume)
+        m_audioModeVolumeSlider->setValue(volume);
 
     // hwdec-current is a synchronous libmpv query. It changes rarely, so do
     // not poll it on every UI tick during normal playback.
@@ -4320,27 +4341,31 @@ void MainWindow::updatePlayButton(bool paused) {
 }
 
 void MainWindow::updateVolumeMuteButton(bool muted) {
-    if (!m_volumeMuteButton) return;
     const int state = muted ? 1 : 0;
     if (m_lastMutedState == state) return;
     m_lastMutedState = state;
-    m_volumeMuteButton->setToolTip(muted ? QStringLiteral("Unmute playback")
-                                         : QStringLiteral("Mute playback"));
-    if (m_mainPanelIcons) {
-        m_volumeMuteButton->setText(QString());
-        m_volumeMuteButton->setIcon(makeMainPanelIcon(
-            muted ? MainPanelIcon::MutedSpeaker : MainPanelIcon::Speaker));
-        m_volumeMuteButton->setIconSize(QSize(m_mainPanelIconSize, m_mainPanelIconSize));
-        m_volumeMuteButton->setFixedSize(m_mainPanelIconSize + 14,
-                                         std::max(30, m_mainPanelIconSize + 10));
-    } else {
-        m_volumeMuteButton->setIcon(QIcon());
-        m_volumeMuteButton->setText(muted ? QStringLiteral("Muted")
-                                          : QStringLiteral("Volume"));
-        m_volumeMuteButton->setMinimumSize(0, 30);
-        m_volumeMuteButton->setMaximumSize(QWIDGETSIZE_MAX, 30);
-        m_volumeMuteButton->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
-    }
+    const QString tooltip = muted ? QStringLiteral("Unmute playback")
+                                  : QStringLiteral("Mute playback");
+    auto updateButton = [this, muted, tooltip](QPushButton* button) {
+        if (!button) return;
+        button->setToolTip(tooltip);
+        if (m_mainPanelIcons) {
+            button->setText(QString());
+            button->setIcon(makeMainPanelIcon(
+                muted ? MainPanelIcon::MutedSpeaker : MainPanelIcon::Speaker));
+            button->setIconSize(QSize(m_mainPanelIconSize, m_mainPanelIconSize));
+            button->setFixedSize(m_mainPanelIconSize + 14,
+                                 std::max(30, m_mainPanelIconSize + 10));
+        } else {
+            button->setIcon(QIcon());
+            button->setText(muted ? QStringLiteral("Muted") : QStringLiteral("Volume"));
+            button->setMinimumSize(0, 30);
+            button->setMaximumSize(QWIDGETSIZE_MAX, 30);
+            button->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
+        }
+    };
+    updateButton(m_volumeMuteButton);
+    updateButton(m_audioModeVolumeMuteButton);
 }
 void MainWindow::increaseSubtitlePosition() {
     const double current = std::clamp(getPropertyDouble("sub-pos"), 0.0, 150.0);
@@ -5157,7 +5182,7 @@ void MainWindow::setAudioMode(bool enabled) {
     if (enabled && !wasAudioModeActive && !isFullScreen() && !isMaximized() && !isMinimized()) {
         m_preAudioModeSize = size();
         m_audioModeSavedWindowSize = true;
-        resize(500, 300);
+        resize(600, 350);
     } else if (!enabled && wasAudioModeActive && m_audioModeSavedWindowSize) {
         resize(m_preAudioModeSize);
         m_audioModeSavedWindowSize = false;
