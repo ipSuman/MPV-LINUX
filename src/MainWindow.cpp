@@ -4297,8 +4297,11 @@ void MainWindow::updatePlaybackUi() {
     if (mpv_get_property(m_mpv, "mute", MPV_FORMAT_FLAG, &muted) < 0) muted = 0;
     updateVolumeMuteButton(muted != 0);
     const int volume = static_cast<int>(std::clamp(getPropertyDouble("volume"), 0.0, 100.0));
-    if (m_audioModeVolumeSlider && m_audioModeVolumeSlider->value() != volume)
+    if (m_audioModeVolumeSlider && m_audioModeVolumeSlider->value() != volume) {
+        const bool wasBlocked = m_audioModeVolumeSlider->blockSignals(true);
         m_audioModeVolumeSlider->setValue(volume);
+        m_audioModeVolumeSlider->blockSignals(wasBlocked);
+    }
 
     // hwdec-current is a synchronous libmpv query. It changes rarely, so do
     // not poll it on every UI tick during normal playback.
