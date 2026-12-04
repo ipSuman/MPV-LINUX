@@ -785,7 +785,7 @@ void MainWindow::buildUi() {
     auto* modeButtons = new QWidget(m_controls);
     auto* modeButtonsLayout = new QVBoxLayout(modeButtons);
     modeButtonsLayout->setContentsMargins(0, 0, 0, 0);
-    modeButtonsLayout->setSpacing(1);
+    modeButtonsLayout->setSpacing(11); // Keep the mode switch 10px farther below Fullscreen.
     auto* fullscreenButton = new QPushButton(modeButtons);
     setMainPanelButtonIcon(fullscreenButton, MainPanelIcon::Fullscreen, QStringLiteral("Fullscreen"));
     fullscreenButton->setToolTip(QStringLiteral("Toggle fullscreen"));
