@@ -927,8 +927,16 @@ void MainWindow::buildUi() {
             return;
         }
         QMenu menu(this);
+        auto* playlistList = new QListWidget(&menu);
+        playlistList->setSelectionMode(QAbstractItemView::SingleSelection);
+        playlistList->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+        playlistList->setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
+        playlistList->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
+        playlistList->setFixedSize(280, 240);
+        playlistList->setUniformItemSizes(true);
         if (!m_playlist || m_playlist->count() == 0) {
-            menu.addAction(QStringLiteral("Playlist is empty"))->setEnabled(false);
+            auto* emptyItem = new QListWidgetItem(QStringLiteral("Playlist is empty"), playlistList);
+            emptyItem->setFlags(Qt::NoItemFlags);
         } else {
             const int current = m_playlistController ? m_playlistController->currentIndex() : -1;
             for (int i = 0; i < m_playlist->count(); ++i) {
@@ -936,16 +944,24 @@ void MainWindow::buildUi() {
                 const QString path = item ? item->data(Qt::UserRole).toString() : QString();
                 QString label = QFileInfo(path).fileName();
                 if (label.isEmpty()) label = QStringLiteral("Item %1").arg(i + 1);
-                QAction* action = menu.addAction(label);
-                action->setCheckable(true);
-                action->setChecked(i == current);
-                action->setToolTip(path);
-                connect(action, &QAction::triggered, this, [this, i] {
-                    if (m_playlist) m_playlist->setCurrentRow(i);
-                    playlistActivated();
-                });
+                auto* entry = new QListWidgetItem(label, playlistList);
+                entry->setData(Qt::UserRole, i);
+                entry->setToolTip(path);
+                entry->setFlags(entry->flags() | Qt::ItemIsUserCheckable);
+                entry->setCheckState(i == current ? Qt::Checked : Qt::Unchecked);
+                if (i == current) playlistList->setCurrentItem(entry);
             }
+            connect(playlistList, &QListWidget::itemClicked, this, [this, &menu](QListWidgetItem* entry) {
+                if (!entry || !m_playlist) return;
+                const int index = entry->data(Qt::UserRole).toInt();
+                m_playlist->setCurrentRow(index);
+                playlistActivated();
+                menu.close();
+            });
         }
+        auto* listAction = new QWidgetAction(&menu);
+        listAction->setDefaultWidget(playlistList);
+        menu.addAction(listAction);
         menu.exec(playlistButton->mapToGlobal(QPoint(0, playlistButton->height())));
     });
     row1->addWidget(playlistButton);
@@ -5188,7 +5204,7 @@ void MainWindow::setAudioMode(bool enabled) {
     if (enabled && !wasAudioModeActive && !isFullScreen() && !isMaximized() && !isMinimized()) {
         m_preAudioModeSize = size();
         m_audioModeSavedWindowSize = true;
-        resize(600, 350);
+        resize(350, 120);
     } else if (!enabled && wasAudioModeActive && m_audioModeSavedWindowSize) {
         resize(m_preAudioModeSize);
         m_audioModeSavedWindowSize = false;
