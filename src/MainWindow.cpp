@@ -806,12 +806,14 @@ void MainWindow::buildUi() {
 
     m_cutAbButton = new QPushButton(m_controls);
     setMainPanelButtonIcon(m_cutAbButton, MainPanelIcon::Cut, QStringLiteral("Cut A-B selection"));
+    m_cutAbButton->setProperty("audio-mode-visible", true);
     m_cutAbButton->setToolTip(QStringLiteral("Cut the current A-B selection with FFmpeg without re-encoding"));
     connect(m_cutAbButton, &QPushButton::clicked, this, &MainWindow::cutAbSelection);
     row1->addWidget(m_cutAbButton);
 
     m_saveAudioButton = new QPushButton(m_controls);
     setMainPanelButtonIcon(m_saveAudioButton, MainPanelIcon::SaveAudio, QStringLiteral("Save selected audio track"));
+    m_saveAudioButton->setProperty("audio-mode-visible", true);
     m_saveAudioButton->setToolTip(QStringLiteral("Save the selected audio track"));
     connect(m_saveAudioButton, &QPushButton::clicked, this, &MainWindow::saveSelectedAudioTrack);
     row1->addWidget(m_saveAudioButton);
@@ -832,6 +834,7 @@ void MainWindow::buildUi() {
 
     m_previousButton = new QPushButton(m_controls);
     setMainPanelButtonIcon(m_previousButton, MainPanelIcon::Previous, QStringLiteral("Previous"));
+    m_previousButton->setProperty("audio-mode-visible", true);
     m_previousButton->setToolTip(QStringLiteral("Previous item"));
     m_previousButton->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
     connect(m_previousButton, &QPushButton::clicked, this, &MainWindow::playPrevious);
@@ -839,6 +842,7 @@ void MainWindow::buildUi() {
 
     m_seekBackButton = new QPushButton(m_controls);
     setMainPanelButtonIcon(m_seekBackButton, MainPanelIcon::SeekBack, QStringLiteral("Seek backward"));
+    m_seekBackButton->setProperty("audio-mode-visible", true);
     m_seekBackButton->setToolTip(QStringLiteral("Seek backward 10 seconds"));
     connect(m_seekBackButton, &QPushButton::clicked, this, [this] {
         const char* args[] = {"seek", "-10", "relative", "exact", nullptr};
@@ -849,6 +853,7 @@ void MainWindow::buildUi() {
 
     m_playButton = new QPushButton(m_controls);
     setMainPanelButtonIcon(m_playButton, MainPanelIcon::Play, QStringLiteral("Play / Pause"));
+    m_playButton->setProperty("audio-mode-visible", true);
     m_playButton->setToolTip(QStringLiteral("Play / pause"));
     connect(m_playButton, &QPushButton::clicked, this, &MainWindow::togglePause);
     row1->addWidget(m_playButton);
@@ -865,6 +870,7 @@ void MainWindow::buildUi() {
 
     m_nextButton = new QPushButton(m_controls);
     setMainPanelButtonIcon(m_nextButton, MainPanelIcon::Next, QStringLiteral("Next"));
+    m_nextButton->setProperty("audio-mode-visible", true);
     m_nextButton->setToolTip(QStringLiteral("Next item"));
     m_nextButton->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
     connect(m_nextButton, &QPushButton::clicked, this, &MainWindow::playNext);
@@ -893,8 +899,35 @@ void MainWindow::buildUi() {
 
     auto* playlistButton = new QPushButton(m_controls);
     setMainPanelButtonIcon(playlistButton, MainPanelIcon::Playlist, QStringLiteral("Playlist"));
-    playlistButton->setToolTip(QStringLiteral("Show or hide playlist"));
-    connect(playlistButton, &QPushButton::clicked, this, &MainWindow::togglePlaylist);
+    playlistButton->setToolTip(QStringLiteral("Show playlist"));
+    playlistButton->setProperty("audio-mode-visible", true);
+    connect(playlistButton, &QPushButton::clicked, this, [this, playlistButton] {
+        if (!m_audioModeActive) {
+            togglePlaylist();
+            return;
+        }
+        QMenu menu(this);
+        if (!m_playlist || m_playlist->count() == 0) {
+            menu.addAction(QStringLiteral("Playlist is empty"))->setEnabled(false);
+        } else {
+            const int current = m_playlistController ? m_playlistController->currentIndex() : -1;
+            for (int i = 0; i < m_playlist->count(); ++i) {
+                QListWidgetItem* item = m_playlist->item(i);
+                const QString path = item ? item->data(Qt::UserRole).toString() : QString();
+                QString label = QFileInfo(path).fileName();
+                if (label.isEmpty()) label = QStringLiteral("Item %1").arg(i + 1);
+                QAction* action = menu.addAction(label);
+                action->setCheckable(true);
+                action->setChecked(i == current);
+                action->setToolTip(path);
+                connect(action, &QAction::triggered, this, [this, i] {
+                    if (m_playlist) m_playlist->setCurrentRow(i);
+                    playlistActivated();
+                });
+            }
+        }
+        menu.exec(playlistButton->mapToGlobal(QPoint(0, playlistButton->height())));
+    });
     row1->addWidget(playlistButton);
 
     m_cropButton = new QPushButton(m_controls);
@@ -910,8 +943,9 @@ void MainWindow::buildUi() {
     row1->addWidget(m_cropButton);
 
     auto* menu = new QPushButton(m_controls);
-    setMainPanelButtonIcon(menu, MainPanelIcon::Menu, QStringLiteral("Menu"));
-    menu->setToolTip(QStringLiteral("Show video information"));
+    setMainPanelButtonIcon(menu, MainPanelIcon::About, QStringLiteral("Info"));
+    menu->setToolTip(QStringLiteral("Show media information"));
+    menu->setProperty("audio-mode-visible", true);
     connect(menu, &QPushButton::clicked, this, &MainWindow::toggleControls);
     row1->addWidget(menu);
 
@@ -922,6 +956,7 @@ void MainWindow::buildUi() {
 
     m_audioModeButton = new QPushButton(m_controls);
     setMainPanelButtonIcon(m_audioModeButton, MainPanelIcon::Headphones, QStringLiteral("Audio mode"));
+    m_audioModeButton->setProperty("audio-mode-visible", true);
     m_audioModeButton->setToolTip(QStringLiteral("Switch to Audio Mode"));
     m_audioModeButton->setFixedSize(34, 26);
     connect(m_audioModeButton, &QPushButton::clicked, this, &MainWindow::toggleAudioMode);
@@ -975,6 +1010,7 @@ void MainWindow::buildUi() {
 
     auto* equalizerButton = new QPushButton(m_controls);
     setMainPanelButtonIcon(equalizerButton, MainPanelIcon::Equalizer, QStringLiteral("5-band sound equalizer"));
+    equalizerButton->setProperty("audio-mode-visible", true);
     equalizerButton->setToolTip(QStringLiteral("Open 5-band sound equalizer"));
     connect(equalizerButton, &QPushButton::clicked, this, &MainWindow::showEqualizerDialog);
     row2->addWidget(equalizerButton);
@@ -5111,7 +5147,15 @@ void MainWindow::setAudioMode(bool enabled) {
     m_audioModeActive = enabled;
     if (m_videoWidget) m_videoWidget->setVisible(!enabled);
     if (m_audioModeWidget) m_audioModeWidget->setVisible(enabled);
+    if (m_controls) {
+        const auto controls = m_controls->findChildren<QWidget*>(QString(), Qt::FindDirectChildrenOnly);
+        for (QWidget* control : controls) {
+            const bool allowedInAudioMode = control->property("audio-mode-visible").toBool();
+            control->setVisible(!enabled || allowedInAudioMode);
+        }
+    }
     if (m_audioModeButton) {
+        m_audioModeButton->setVisible(!enabled || m_hasVideoTrack);
         const MainPanelIcon icon = enabled ? MainPanelIcon::VideoMode : MainPanelIcon::Headphones;
         const QString tip = enabled ? QStringLiteral("Switch to Video Mode") : QStringLiteral("Switch to Audio Mode");
         m_audioModeButton->setProperty("main-panel-icon", static_cast<int>(icon));
