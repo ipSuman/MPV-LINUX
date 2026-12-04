@@ -155,7 +155,7 @@ void selectData(QComboBox* combo, const QVariant& value) {
 enum class MainPanelIcon {
     Fullscreen, Headphones, VideoMode, Open, Hardware, Cut, SaveAudio, Speed, Equalizer, Previous, SeekBack,
     Play, Pause, SeekForward, Next, Tracks, Playlist, Menu, Controls, Display,
-    Capture, Rotate, Crop, FlipH, FlipV, About, Speaker, MutedSpeaker
+    Capture, Rotate, Crop, FlipH, FlipV, About, More, Speaker, MutedSpeaker
 };
 
 QIcon makeMainPanelIcon(MainPanelIcon icon) {
@@ -298,6 +298,12 @@ QIcon makeMainPanelIcon(MainPanelIcon icon) {
         p.setPen(pen); p.setBrush(Qt::NoBrush); p.drawRect(5,4,14,16); p.drawLine(3,12,21,12); p.setPen(Qt::NoPen); p.drawPolygon(QPolygonF{QPointF(9,9),QPointF(12,4),QPointF(15,9)}); p.drawPolygon(QPolygonF{QPointF(9,15),QPointF(12,20),QPointF(15,15)}); break;
     case MainPanelIcon::About:
         p.setPen(pen); p.setBrush(Qt::NoBrush); p.drawEllipse(QPointF(12,12),9,9); p.setPen(Qt::NoPen); p.setBrush(QColor("#ffffff")); p.drawRect(11,10,2,7); p.drawRect(11,7,2,2); break;
+    case MainPanelIcon::More:
+        p.setPen(Qt::NoPen); p.setBrush(QColor("#ffffff"));
+        p.drawEllipse(QPointF(12,5),2.1,2.1);
+        p.drawEllipse(QPointF(12,12),2.1,2.1);
+        p.drawEllipse(QPointF(12,19),2.1,2.1);
+        break;
     case MainPanelIcon::Speaker:
         p.setPen(Qt::NoPen); p.setBrush(QColor("#ffffff"));
         p.drawPolygon(QPolygonF{QPointF(3,9),QPointF(7,9),QPointF(13,4),QPointF(13,20),QPointF(7,15),QPointF(3,15)});
@@ -343,6 +349,7 @@ QString mainPanelTextForIcon(MainPanelIcon icon) {
     case MainPanelIcon::FlipH: return QStringLiteral("Flip H");
     case MainPanelIcon::FlipV: return QStringLiteral("Flip V");
     case MainPanelIcon::About: return QStringLiteral("About");
+    case MainPanelIcon::More: return QStringLiteral("Info");
     case MainPanelIcon::Speaker: return QStringLiteral("Volume");
     case MainPanelIcon::MutedSpeaker: return QStringLiteral("Muted");
     }
@@ -943,7 +950,7 @@ void MainWindow::buildUi() {
     row1->addWidget(m_cropButton);
 
     auto* menu = new QPushButton(m_controls);
-    setMainPanelButtonIcon(menu, MainPanelIcon::About, QStringLiteral("Info"));
+    setMainPanelButtonIcon(menu, MainPanelIcon::More, QStringLiteral("Info"));
     menu->setToolTip(QStringLiteral("Show media information"));
     menu->setProperty("audio-mode-visible", true);
     connect(menu, &QPushButton::clicked, this, &MainWindow::toggleControls);
@@ -1388,7 +1395,7 @@ void MainWindow::applyMainPanelButtonMode() {
     // content geometry. Keep both modes aligned with Row 1.
     const auto row2Layouts = m_controls->findChildren<QHBoxLayout*>(QStringLiteral("mainPanelRow2"));
     for (QHBoxLayout* row2 : row2Layouts) {
-        if (row2) row2->setContentsMargins(m_mainPanelIcons ? 42 : 33, 0, 0, 0);
+        if (row2) row2->setContentsMargins(0, 0, 0, 0);
     }
 
     const auto buttons = m_controls->findChildren<QPushButton*>();
