@@ -1143,7 +1143,6 @@ void MainWindow::buildUi() {
     controlsButton->setProperty("audio-mode-visible", true);
     controlsButton->setStyleSheet(QStringLiteral("QPushButton{color:#22c55e;}"));
     connect(controlsButton, &QPushButton::clicked, this, &MainWindow::showControlsDialog);
-    row2->addWidget(controlsButton);
 
     auto* displayButton = new QPushButton(m_controls);
     setMainPanelButtonIcon(displayButton, MainPanelIcon::Display, QStringLiteral("Display settings"));
@@ -1517,6 +1516,7 @@ void MainWindow::buildUi() {
         dialog.exec();
     });
     row2->addWidget(aboutButton);
+    row2->addWidget(controlsButton);
 
     row2->setContentsMargins(0, 0, 0, 0);
     controlsLayout->setContentsMargins(8, 5, 8, 6);
