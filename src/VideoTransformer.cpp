@@ -50,10 +50,20 @@ void VideoTransformer::reset() {
     m_flipVertical = false;
     clearHardwareOverride();
 
-    const char* removeH[] = {"vf", "remove", "@rex-flip-h", nullptr};
-    const char* removeV[] = {"vf", "remove", "@rex-flip-v", nullptr};
-    command(removeH);
-    command(removeV);
+    if (m_appliedFlipHorizontal) {
+        const char* removeH[] = {"vf", "remove", "@rex-flip-h", nullptr};
+        const int result = mpv_command(m_mpv, removeH);
+        if (m_logger) m_logger->append(QStringLiteral("TRANSFORM: remove @rex-flip-h result=%1 (%2)")
+            .arg(result).arg(QString::fromUtf8(mpv_error_string(result))));
+        if (result >= 0) m_appliedFlipHorizontal = false;
+    }
+    if (m_appliedFlipVertical) {
+        const char* removeV[] = {"vf", "remove", "@rex-flip-v", nullptr};
+        const int result = mpv_command(m_mpv, removeV);
+        if (m_logger) m_logger->append(QStringLiteral("TRANSFORM: remove @rex-flip-v result=%1 (%2)")
+            .arg(result).arg(QString::fromUtf8(mpv_error_string(result))));
+        if (result >= 0) m_appliedFlipVertical = false;
+    }
 
     const char* args[] = {"set", "video-rotate", "0", nullptr};
     command(args);
@@ -139,26 +149,35 @@ void VideoTransformer::apply() {
         }
     }
 
-    const char* removeH[] = {"vf", "remove", "@rex-flip-h", nullptr};
-    const char* removeV[] = {"vf", "remove", "@rex-flip-v", nullptr};
-    int result = mpv_command(m_mpv, removeH);
-    if (m_logger) m_logger->append(QStringLiteral("TRANSFORM: remove @rex-flip-h result=%1 (%2)")
-        .arg(result).arg(QString::fromUtf8(mpv_error_string(result))));
-    result = mpv_command(m_mpv, removeV);
-    if (m_logger) m_logger->append(QStringLiteral("TRANSFORM: remove @rex-flip-v result=%1 (%2)")
-        .arg(result).arg(QString::fromUtf8(mpv_error_string(result))));
+    int result = 0;
+    if (m_appliedFlipHorizontal && !m_flipHorizontal) {
+        const char* removeH[] = {"vf", "remove", "@rex-flip-h", nullptr};
+        result = mpv_command(m_mpv, removeH);
+        if (m_logger) m_logger->append(QStringLiteral("TRANSFORM: remove @rex-flip-h result=%1 (%2)")
+            .arg(result).arg(QString::fromUtf8(mpv_error_string(result))));
+        if (result >= 0) m_appliedFlipHorizontal = false;
+    }
+    if (m_appliedFlipVertical && !m_flipVertical) {
+        const char* removeV[] = {"vf", "remove", "@rex-flip-v", nullptr};
+        result = mpv_command(m_mpv, removeV);
+        if (m_logger) m_logger->append(QStringLiteral("TRANSFORM: remove @rex-flip-v result=%1 (%2)")
+            .arg(result).arg(QString::fromUtf8(mpv_error_string(result))));
+        if (result >= 0) m_appliedFlipVertical = false;
+    }
 
-    if (m_flipHorizontal) {
+    if (m_flipHorizontal && !m_appliedFlipHorizontal) {
         const char* addH[] = {"vf", "add", "@rex-flip-h:hflip", nullptr};
         result = mpv_command(m_mpv, addH);
         if (m_logger) m_logger->append(QStringLiteral("TRANSFORM: add horizontal flip result=%1 (%2)")
             .arg(result).arg(QString::fromUtf8(mpv_error_string(result))));
+        m_appliedFlipHorizontal = result >= 0;
     }
-    if (m_flipVertical) {
+    if (m_flipVertical && !m_appliedFlipVertical) {
         const char* addV[] = {"vf", "add", "@rex-flip-v:vflip", nullptr};
         result = mpv_command(m_mpv, addV);
         if (m_logger) m_logger->append(QStringLiteral("TRANSFORM: add vertical flip result=%1 (%2)")
             .arg(result).arg(QString::fromUtf8(mpv_error_string(result))));
+        m_appliedFlipVertical = result >= 0;
     }
 
     if (m_logger) {
