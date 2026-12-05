@@ -11,6 +11,7 @@
 #include <QWidget>
 
 #include <utility>
+#include <cstdint>
 
 #include "MpvNodeUtils.h"
 #include "PlaylistController.h"
