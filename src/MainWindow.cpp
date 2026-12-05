@@ -20,6 +20,7 @@
 #include <QFileInfo>
 #include <QFontDatabase>
 #include <QFormLayout>
+#include <QFrame>
 #include <QGuiApplication>
 #include <QIcon>
 #include <QHBoxLayout>
@@ -35,6 +36,9 @@
 #include <QPushButton>
 #include <QProgressBar>
 #include <QPainter>
+#include <QGradient>
+#include <QPainterPath>
+#include <QPaintEvent>
 #include <QPixmap>
 #include <QRegularExpression>
 #include <QFile>
@@ -130,6 +134,134 @@ bool isMediaFile(const QFileInfo& info) {
     return info.isFile() && kMediaExtensions.contains(info.suffix().toLower());
 }
 
+// A lightweight, scalable vintage acoustic-guitar illustration for Audio Mode.
+// It is painted directly with Qt so no external image plugin or runtime asset is needed.
+class VintageGuitarArtwork final : public QWidget {
+public:
+    explicit VintageGuitarArtwork(QWidget* parent = nullptr) : QWidget(parent) {
+        setMinimumSize(190, 190);
+        setMaximumSize(250, 250);
+        setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Preferred);
+        setAttribute(Qt::WA_TransparentForMouseEvents);
+    }
+
+    QSize sizeHint() const override { return QSize(230, 230); }
+
+protected:
+    void paintEvent(QPaintEvent*) override {
+        QPainter painter(this);
+        painter.setRenderHint(QPainter::Antialiasing, true);
+        const qreal scale = std::min(width() / 230.0, height() / 230.0);
+        painter.translate((width() - 230.0 * scale) / 2.0,
+                          (height() - 230.0 * scale) / 2.0);
+        painter.scale(scale, scale);
+
+        // Soft shadow gives the instrument a little depth against the dark panel.
+        painter.setPen(Qt::NoPen);
+        painter.setBrush(QColor(0, 0, 0, 95));
+        painter.drawEllipse(QRectF(48, 197, 136, 17));
+
+        QPainterPath body;
+        body.moveTo(115, 105);
+        body.cubicTo(91, 87, 61, 93, 53, 121);
+        body.cubicTo(42, 158, 62, 199, 91, 211);
+        body.cubicTo(106, 217, 115, 207, 120, 199);
+        body.cubicTo(125, 207, 134, 217, 149, 211);
+        body.cubicTo(178, 199, 198, 158, 187, 121);
+        body.cubicTo(179, 93, 149, 87, 125, 105);
+        body.closeSubpath();
+
+        QLinearGradient wood(52, 96, 188, 212);
+        wood.setColorAt(0.0, QColor("#f2c27b"));
+        wood.setColorAt(0.38, QColor("#b96e32"));
+        wood.setColorAt(0.72, QColor("#8a451f"));
+        wood.setColorAt(1.0, QColor("#e4a65b"));
+        painter.setBrush(wood);
+        painter.setPen(QPen(QColor("#4b2819"), 3));
+        painter.drawPath(body);
+
+        QPainterPath innerRim;
+        innerRim.moveTo(115, 111);
+        innerRim.cubicTo(94, 96, 68, 101, 61, 126);
+        innerRim.cubicTo(52, 158, 69, 191, 94, 202);
+        innerRim.cubicTo(108, 208, 115, 196, 120, 189);
+        innerRim.cubicTo(125, 196, 132, 208, 146, 202);
+        innerRim.cubicTo(171, 191, 188, 158, 179, 126);
+        innerRim.cubicTo(172, 101, 146, 96, 125, 111);
+        painter.setBrush(Qt::NoBrush);
+        painter.setPen(QPen(QColor("#f6d49a"), 2.2));
+        painter.drawPath(innerRim);
+
+        // Neck and headstock.
+        QPainterPath neck;
+        neck.moveTo(108, 24);
+        neck.lineTo(132, 24);
+        neck.lineTo(133, 151);
+        neck.lineTo(107, 151);
+        neck.closeSubpath();
+        QLinearGradient neckWood(106, 20, 134, 150);
+        neckWood.setColorAt(0.0, QColor("#6c3c26"));
+        neckWood.setColorAt(0.5, QColor("#3b241b"));
+        neckWood.setColorAt(1.0, QColor("#8a5734"));
+        painter.setBrush(neckWood);
+        painter.setPen(QPen(QColor("#291a14"), 2));
+        painter.drawPath(neck);
+
+        QPainterPath head;
+        head.moveTo(108, 29);
+        head.lineTo(104, 13);
+        head.quadTo(103, 6, 111, 5);
+        head.lineTo(129, 5);
+        head.quadTo(137, 6, 136, 13);
+        head.lineTo(132, 29);
+        head.closeSubpath();
+        painter.setBrush(QColor("#5b3020"));
+        painter.setPen(QPen(QColor("#291a14"), 2));
+        painter.drawPath(head);
+
+        // Sound hole and decorative rosette.
+        painter.setBrush(QColor("#2b1711"));
+        painter.setPen(QPen(QColor("#f1c27c"), 3));
+        painter.drawEllipse(QPointF(120, 151), 18, 18);
+        painter.setPen(QPen(QColor("#d99b55"), 1.2));
+        painter.drawEllipse(QPointF(120, 151), 22, 22);
+        painter.setPen(QPen(QColor("#130e0b"), 1));
+        painter.drawEllipse(QPointF(120, 151), 13, 13);
+
+        // Bridge.
+        painter.setPen(QPen(QColor("#3c2116"), 2));
+        painter.setBrush(QColor("#4b2a1c"));
+        painter.drawRoundedRect(QRectF(105, 177, 30, 7), 2, 2);
+        painter.setPen(QPen(QColor("#e9c98e"), 1));
+
+        // Frets, strings, and tuning pegs.
+        painter.setPen(QPen(QColor("#c9a16b"), 1.1));
+        for (int y = 38; y <= 137; y += 11)
+            painter.drawLine(108, y, 132, y);
+        painter.setPen(QPen(QColor("#ead9b7"), 0.75));
+        for (int x = 114; x <= 126; x += 2)
+            painter.drawLine(x, 18, x, 181);
+        painter.setPen(QPen(QColor("#d6c4a2"), 1.4));
+        for (int y : {9, 15, 22}) {
+            painter.drawLine(105, y, 99, y - 2);
+            painter.drawLine(135, y, 141, y - 2);
+        }
+        painter.setPen(Qt::NoPen);
+        painter.setBrush(QColor("#d8c6a6"));
+        for (int y : {7, 14, 21}) {
+            painter.drawEllipse(QPointF(98, y - 2), 3, 3);
+            painter.drawEllipse(QPointF(142, y - 2), 3, 3);
+        }
+
+        // Small amber highlight on the upper bout.
+        QRadialGradient glint(83, 122, 40);
+        glint.setColorAt(0.0, QColor(255, 226, 171, 95));
+        glint.setColorAt(1.0, QColor(255, 226, 171, 0));
+        painter.setBrush(glint);
+        painter.drawEllipse(QRectF(55, 98, 70, 65));
+    }
+};
+
 bool wheelModeMatches(const QString& mode, Qt::KeyboardModifiers modifiers) {
     if (mode == QStringLiteral("wheel")) return modifiers == Qt::NoModifier;
     if (mode == QStringLiteral("shift-wheel")) return modifiers == Qt::ShiftModifier;
@@ -152,12 +284,12 @@ void selectData(QComboBox* combo, const QVariant& value) {
 }
 
 enum class MainPanelIcon {
-    Fullscreen, Open, Hardware, Cut, SaveAudio, Speed, Equalizer, Previous, SeekBack,
-    Play, Pause, SeekForward, Next, Tracks, Playlist, Menu, Controls, Display,
-    Capture, Rotate, Crop, FlipH, FlipV, About, Speaker, MutedSpeaker
+    Fullscreen, Headphones, VideoMode, Open, Hardware, Cut, SaveAudio, Speed, Equalizer, Previous, SeekBack,
+    Play, Pause, SeekForward, Next, Tracks, Playlist, Menu, Controls, Loop, Shuffle, Display,
+    Capture, Rotate, Crop, FlipH, FlipV, About, More, Speaker, MutedSpeaker
 };
 
-QIcon makeMainPanelIcon(MainPanelIcon icon) {
+QIcon makeMainPanelIcon(MainPanelIcon icon, const QColor& iconColor = QColor("#ffffff")) {
     QPixmap pixmap(24, 24);
     pixmap.fill(Qt::transparent);
     QPainter p(&pixmap);
@@ -173,6 +305,13 @@ QIcon makeMainPanelIcon(MainPanelIcon icon) {
         p.drawLine(4, 15, 4, 20); p.drawLine(4, 20, 9, 20);
         p.drawLine(15, 20, 20, 20); p.drawLine(20, 20, 20, 15);
         break;
+    case MainPanelIcon::Headphones:
+        p.setBrush(Qt::NoBrush); p.drawArc(QRectF(3, 3, 18, 18), 0, 180 * 16);
+        p.drawRoundedRect(2, 11, 5, 8, 2, 2); p.drawRoundedRect(17, 11, 5, 8, 2, 2);
+        p.drawLine(19, 19, 16, 21); break;
+    case MainPanelIcon::VideoMode:
+        p.setBrush(Qt::NoBrush); p.drawRoundedRect(2, 5, 20, 14, 2, 2);
+        p.drawPolygon(QPolygonF{QPointF(9,8),QPointF(16,12),QPointF(9,16)}); break;
     case MainPanelIcon::Open:
         p.setPen(Qt::NoPen); p.drawRoundedRect(3, 6, 18, 14, 2, 2);
         p.setBrush(QColor("#222222")); p.drawRect(5, 10, 14, 8);
@@ -255,18 +394,30 @@ QIcon makeMainPanelIcon(MainPanelIcon icon) {
         p.save();
         p.translate(12, 12);
         p.setPen(Qt::NoPen);
-        p.setBrush(QColor("#ffffff"));
+        p.setBrush(iconColor);
         for (int tooth = 0; tooth < 8; ++tooth) {
             p.save();
             p.rotate(tooth * 45.0);
             p.drawRoundedRect(QRectF(-1.6, -10.5, 3.2, 5.0), 0.8, 0.8);
             p.restore();
         }
-        p.setPen(pen);
+        p.setPen(QPen(iconColor, 1.8));
         p.setBrush(Qt::NoBrush);
         p.drawEllipse(QPointF(0, 0), 7.2, 7.2);
         p.drawEllipse(QPointF(0, 0), 3.0, 3.0);
         p.restore();
+        break;
+    case MainPanelIcon::Loop:
+        p.setPen(pen); p.setBrush(Qt::NoBrush);
+        p.drawArc(QRectF(3, 4, 18, 16), 35 * 16, 285 * 16);
+        p.drawPolygon(QPolygonF{QPointF(17, 3), QPointF(22, 5), QPointF(18, 9)});
+        break;
+    case MainPanelIcon::Shuffle:
+        p.setPen(pen); p.setBrush(Qt::NoBrush);
+        p.drawLine(4, 6, 8, 6); p.drawLine(8, 6, 16, 18); p.drawLine(16, 18, 21, 18);
+        p.drawLine(4, 18, 8, 18); p.drawLine(8, 18, 16, 6); p.drawLine(16, 6, 21, 6);
+        p.drawLine(17, 3, 21, 6); p.drawLine(17, 9, 21, 6);
+        p.drawLine(17, 15, 21, 18); p.drawLine(17, 21, 21, 18);
         break;
     case MainPanelIcon::Display:
         p.setBrush(Qt::NoBrush); p.drawRoundedRect(3,4,18,14,2,2); p.drawLine(8,21,16,21); p.drawLine(12,18,12,21); break;
@@ -290,6 +441,12 @@ QIcon makeMainPanelIcon(MainPanelIcon icon) {
         p.setPen(pen); p.setBrush(Qt::NoBrush); p.drawRect(5,4,14,16); p.drawLine(3,12,21,12); p.setPen(Qt::NoPen); p.drawPolygon(QPolygonF{QPointF(9,9),QPointF(12,4),QPointF(15,9)}); p.drawPolygon(QPolygonF{QPointF(9,15),QPointF(12,20),QPointF(15,15)}); break;
     case MainPanelIcon::About:
         p.setPen(pen); p.setBrush(Qt::NoBrush); p.drawEllipse(QPointF(12,12),9,9); p.setPen(Qt::NoPen); p.setBrush(QColor("#ffffff")); p.drawRect(11,10,2,7); p.drawRect(11,7,2,2); break;
+    case MainPanelIcon::More:
+        p.setPen(Qt::NoPen); p.setBrush(QColor("#ffffff"));
+        p.drawEllipse(QPointF(12,5),2.1,2.1);
+        p.drawEllipse(QPointF(12,12),2.1,2.1);
+        p.drawEllipse(QPointF(12,19),2.1,2.1);
+        break;
     case MainPanelIcon::Speaker:
         p.setPen(Qt::NoPen); p.setBrush(QColor("#ffffff"));
         p.drawPolygon(QPolygonF{QPointF(3,9),QPointF(7,9),QPointF(13,4),QPointF(13,20),QPointF(7,15),QPointF(3,15)});
@@ -310,6 +467,8 @@ QIcon makeMainPanelIcon(MainPanelIcon icon) {
 QString mainPanelTextForIcon(MainPanelIcon icon) {
     switch (icon) {
     case MainPanelIcon::Fullscreen: return QStringLiteral("⛶");
+    case MainPanelIcon::Headphones: return QStringLiteral("Audio");
+    case MainPanelIcon::VideoMode: return QStringLiteral("Video");
     case MainPanelIcon::Open: return QStringLiteral("Open");
     case MainPanelIcon::Hardware: return QStringLiteral("SW");
     case MainPanelIcon::Cut: return QStringLiteral("AB Cut");
@@ -326,6 +485,8 @@ QString mainPanelTextForIcon(MainPanelIcon icon) {
     case MainPanelIcon::Playlist: return QStringLiteral("Playlist");
     case MainPanelIcon::Menu: return QStringLiteral("☰");
     case MainPanelIcon::Controls: return QStringLiteral("Controls");
+    case MainPanelIcon::Loop: return QStringLiteral("Loop");
+    case MainPanelIcon::Shuffle: return QStringLiteral("Shuffle");
     case MainPanelIcon::Display: return QStringLiteral("Display");
     case MainPanelIcon::Capture: return QStringLiteral("Capture");
     case MainPanelIcon::Rotate: return QStringLiteral("Rotate");
@@ -333,6 +494,7 @@ QString mainPanelTextForIcon(MainPanelIcon icon) {
     case MainPanelIcon::FlipH: return QStringLiteral("Flip H");
     case MainPanelIcon::FlipV: return QStringLiteral("Flip V");
     case MainPanelIcon::About: return QStringLiteral("About");
+    case MainPanelIcon::More: return QStringLiteral("Info");
     case MainPanelIcon::Speaker: return QStringLiteral("Volume");
     case MainPanelIcon::MutedSpeaker: return QStringLiteral("Muted");
     }
@@ -345,7 +507,7 @@ void setMainPanelButtonIcon(QPushButton* button, MainPanelIcon icon, const QStri
     button->setProperty("main-panel-icon", static_cast<int>(icon));
     button->setProperty("main-panel-text", mainPanelTextForIcon(icon));
     button->setText(QString());
-    button->setIcon(makeMainPanelIcon(icon));
+    button->setIcon(makeMainPanelIcon(icon, icon == MainPanelIcon::Controls ? QColor("#22c55e") : QColor("#ffffff")));
     button->setIconSize(QSize(20, 20));
     button->setFixedSize(34, 30);
     button->setToolTip(tooltip);
@@ -631,6 +793,43 @@ void MainWindow::buildUi() {
     m_videoWidget->installEventFilter(this);
     layout->addWidget(m_videoWidget, 1);
 
+    m_audioModeWidget = new QFrame(root);
+    m_audioModeWidget->setObjectName(QStringLiteral("audioModeWidget"));
+    m_audioModeWidget->setMinimumSize(320, 180);
+    m_audioModeWidget->setStyleSheet(QStringLiteral(
+        "QFrame#audioModeWidget{background:qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 #25212a,stop:0.55 #171a24,stop:1 #101820);}"
+        "QLabel{color:#f4f0e8;border:0;}"));
+    auto* audioLayout = new QVBoxLayout(m_audioModeWidget);
+    audioLayout->setContentsMargins(28, 22, 28, 22);
+    audioLayout->setSpacing(9);
+    audioLayout->addStretch(1);
+
+    auto* guitarArtwork = new VintageGuitarArtwork(m_audioModeWidget);
+    guitarArtwork->setObjectName(QStringLiteral("audioModeGuitarArtwork"));
+    audioLayout->addWidget(guitarArtwork, 0, Qt::AlignHCenter);
+
+    m_audioTitleLabel = new QLabel(QStringLiteral("REX Player"), m_audioModeWidget);
+    m_audioTitleLabel->setAlignment(Qt::AlignCenter);
+    m_audioTitleLabel->setWordWrap(true);
+    m_audioTitleLabel->setStyleSheet(QStringLiteral("font-size:24px;font-weight:700;color:#f5e8d2;"));
+    audioLayout->addWidget(m_audioTitleLabel);
+
+    m_audioClockLabel = new QLabel(QStringLiteral("00:00 / 00:00"), m_audioModeWidget);
+    m_audioClockLabel->setObjectName(QStringLiteral("audioModeClockLabel"));
+    m_audioClockLabel->setAlignment(Qt::AlignCenter);
+    m_audioClockLabel->setStyleSheet(QStringLiteral(
+        "font-size:30px;font-weight:800;color:#ffd43b;letter-spacing:1px;"));
+    audioLayout->addWidget(m_audioClockLabel);
+
+    m_audioDetailsLabel = new QLabel(QStringLiteral("Audio playback"), m_audioModeWidget);
+    m_audioDetailsLabel->setAlignment(Qt::AlignCenter);
+    m_audioDetailsLabel->setWordWrap(true);
+    m_audioDetailsLabel->setStyleSheet(QStringLiteral("color:#c7b9a6;font-size:13px;"));
+    audioLayout->addWidget(m_audioDetailsLabel);
+    audioLayout->addStretch(1);
+    layout->addWidget(m_audioModeWidget, 1);
+    m_audioModeWidget->hide();
+
     // Fullscreen title-bar overlay: it sits above the video without taking
     // space from the playback viewport.
     m_fullscreenTitleBar = new QWidget(root);
@@ -702,6 +901,7 @@ void MainWindow::buildUi() {
         "QSlider::groove:horizontal{height:4px;background:#555;border-radius:2px;}"
         "QSlider::handle:horizontal{width:12px;margin:-4px 0;border-radius:6px;background:#ddd;}"
         "QLabel{color:#ddd;}"));
+    m_controls->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     auto* controlsLayout = new QVBoxLayout(m_controls);
     controlsLayout->setContentsMargins(8, 5, 8, 6);
     controlsLayout->setSpacing(3);
@@ -712,12 +912,14 @@ void MainWindow::buildUi() {
 
     m_currentTimeLabel = new QLabel(QStringLiteral("00:00"), m_controls);
     m_currentTimeLabel->setFixedWidth(64);
+    m_currentTimeLabel->setProperty("audio-mode-visible", false);
     m_currentTimeLabel->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Preferred);
     m_currentTimeLabel->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
     progressRow->addWidget(m_currentTimeLabel);
 
     m_seekSlider = new QSlider(Qt::Horizontal, m_controls);
     m_seekSlider->setRange(0, 1000);
+    m_seekSlider->setProperty("audio-mode-visible", true);
     m_seekSlider->setTracking(false);
     m_seekSlider->installEventFilter(this);
     connect(m_seekSlider, &QSlider::sliderPressed, this, [this] { m_seeking = true; });
@@ -729,6 +931,7 @@ void MainWindow::buildUi() {
 
     m_progressTimeLabel = new QLabel(QStringLiteral("00:00"), m_controls);
     m_progressTimeLabel->setFixedWidth(64);
+    m_progressTimeLabel->setProperty("audio-mode-visible", false);
     m_progressTimeLabel->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Preferred);
     m_progressTimeLabel->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
     m_progressTimeLabel->setToolTip(QStringLiteral("Click to switch between total and remaining time"));
@@ -769,12 +972,14 @@ void MainWindow::buildUi() {
 
     m_cutAbButton = new QPushButton(m_controls);
     setMainPanelButtonIcon(m_cutAbButton, MainPanelIcon::Cut, QStringLiteral("Cut A-B selection"));
+    m_cutAbButton->setProperty("audio-mode-visible", true);
     m_cutAbButton->setToolTip(QStringLiteral("Cut the current A-B selection with FFmpeg without re-encoding"));
     connect(m_cutAbButton, &QPushButton::clicked, this, &MainWindow::cutAbSelection);
     row1->addWidget(m_cutAbButton);
 
     m_saveAudioButton = new QPushButton(m_controls);
     setMainPanelButtonIcon(m_saveAudioButton, MainPanelIcon::SaveAudio, QStringLiteral("Save selected audio track"));
+    m_saveAudioButton->setProperty("audio-mode-visible", true);
     m_saveAudioButton->setToolTip(QStringLiteral("Save the selected audio track"));
     connect(m_saveAudioButton, &QPushButton::clicked, this, &MainWindow::saveSelectedAudioTrack);
     row1->addWidget(m_saveAudioButton);
@@ -795,6 +1000,7 @@ void MainWindow::buildUi() {
 
     m_previousButton = new QPushButton(m_controls);
     setMainPanelButtonIcon(m_previousButton, MainPanelIcon::Previous, QStringLiteral("Previous"));
+    m_previousButton->setProperty("audio-mode-visible", true);
     m_previousButton->setToolTip(QStringLiteral("Previous item"));
     m_previousButton->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
     connect(m_previousButton, &QPushButton::clicked, this, &MainWindow::playPrevious);
@@ -802,6 +1008,7 @@ void MainWindow::buildUi() {
 
     m_seekBackButton = new QPushButton(m_controls);
     setMainPanelButtonIcon(m_seekBackButton, MainPanelIcon::SeekBack, QStringLiteral("Seek backward"));
+    m_seekBackButton->setProperty("audio-mode-visible", true);
     m_seekBackButton->setToolTip(QStringLiteral("Seek backward 10 seconds"));
     connect(m_seekBackButton, &QPushButton::clicked, this, [this] {
         const char* args[] = {"seek", "-10", "relative", "exact", nullptr};
@@ -812,12 +1019,14 @@ void MainWindow::buildUi() {
 
     m_playButton = new QPushButton(m_controls);
     setMainPanelButtonIcon(m_playButton, MainPanelIcon::Play, QStringLiteral("Play / Pause"));
+    m_playButton->setProperty("audio-mode-visible", true);
     m_playButton->setToolTip(QStringLiteral("Play / pause"));
     connect(m_playButton, &QPushButton::clicked, this, &MainWindow::togglePause);
     row1->addWidget(m_playButton);
 
     m_seekForwardButton = new QPushButton(m_controls);
     setMainPanelButtonIcon(m_seekForwardButton, MainPanelIcon::SeekForward, QStringLiteral("Seek forward"));
+    m_seekForwardButton->setProperty("audio-mode-visible", true);
     m_seekForwardButton->setToolTip(QStringLiteral("Seek forward 10 seconds"));
     connect(m_seekForwardButton, &QPushButton::clicked, this, [this] {
         const char* args[] = {"seek", "10", "relative", "exact", nullptr};
@@ -828,6 +1037,7 @@ void MainWindow::buildUi() {
 
     m_nextButton = new QPushButton(m_controls);
     setMainPanelButtonIcon(m_nextButton, MainPanelIcon::Next, QStringLiteral("Next"));
+    m_nextButton->setProperty("audio-mode-visible", true);
     m_nextButton->setToolTip(QStringLiteral("Next item"));
     m_nextButton->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
     connect(m_nextButton, &QPushButton::clicked, this, &MainWindow::playNext);
@@ -854,12 +1064,6 @@ void MainWindow::buildUi() {
     connect(tracks, &QPushButton::clicked, this, &MainWindow::showTracksMenu);
     row1->addWidget(tracks);
 
-    auto* playlistButton = new QPushButton(m_controls);
-    setMainPanelButtonIcon(playlistButton, MainPanelIcon::Playlist, QStringLiteral("Playlist"));
-    playlistButton->setToolTip(QStringLiteral("Show or hide playlist"));
-    connect(playlistButton, &QPushButton::clicked, this, &MainWindow::togglePlaylist);
-    row1->addWidget(playlistButton);
-
     m_cropButton = new QPushButton(m_controls);
     setMainPanelButtonIcon(m_cropButton, MainPanelIcon::Crop, QStringLiteral("Crop"));
     m_cropButton->setCheckable(true);
@@ -870,24 +1074,104 @@ void MainWindow::buildUi() {
     });
     m_cropButton->setContextMenuPolicy(Qt::CustomContextMenu);
     connect(m_cropButton, &QPushButton::customContextMenuRequested, this, [this](const QPoint&) { showCropDialog(); });
-    row1->addWidget(m_cropButton);
+    auto* playlistButton = new QPushButton(m_controls);
+    setMainPanelButtonIcon(playlistButton, MainPanelIcon::Playlist, QStringLiteral("Playlist"));
+    playlistButton->setToolTip(QStringLiteral("Show playlist"));
+    playlistButton->setProperty("audio-mode-visible", true);
+    connect(playlistButton, &QPushButton::clicked, this, [this, playlistButton] {
+        if (!m_audioModeActive) {
+            togglePlaylist();
+            return;
+        }
+        QMenu menu(this);
+        auto* playlistList = new QListWidget(&menu);
+        playlistList->setSelectionMode(QAbstractItemView::SingleSelection);
+        playlistList->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+        playlistList->setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
+        playlistList->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
+        playlistList->setFixedSize(280, 240);
+        playlistList->setUniformItemSizes(true);
+        if (!m_playlist || m_playlist->count() == 0) {
+            auto* emptyItem = new QListWidgetItem(QStringLiteral("Playlist is empty"), playlistList);
+            emptyItem->setFlags(Qt::NoItemFlags);
+        } else {
+            const int current = m_playlistController ? m_playlistController->currentIndex() : -1;
+            for (int i = 0; i < m_playlist->count(); ++i) {
+                QListWidgetItem* item = m_playlist->item(i);
+                const QString path = item ? item->data(Qt::UserRole).toString() : QString();
+                QString label = QFileInfo(path).fileName();
+                if (label.isEmpty()) label = QStringLiteral("Item %1").arg(i + 1);
+                auto* entry = new QListWidgetItem(label, playlistList);
+                entry->setData(Qt::UserRole, i);
+                entry->setToolTip(path);
+                entry->setFlags(entry->flags() | Qt::ItemIsUserCheckable);
+                entry->setCheckState(i == current ? Qt::Checked : Qt::Unchecked);
+                if (i == current) playlistList->setCurrentItem(entry);
+            }
+            connect(playlistList, &QListWidget::itemClicked, this, [this, &menu](QListWidgetItem* entry) {
+                if (!entry || !m_playlist) return;
+                const int index = entry->data(Qt::UserRole).toInt();
+                m_playlist->setCurrentRow(index);
+                playlistActivated();
+                menu.close();
+            });
+        }
+        auto* listAction = new QWidgetAction(&menu);
+        listAction->setDefaultWidget(playlistList);
+        menu.addAction(listAction);
+        menu.exec(playlistButton->mapToGlobal(QPoint(0, playlistButton->height())));
+    });
+    row1->addWidget(playlistButton);
 
     auto* menu = new QPushButton(m_controls);
-    setMainPanelButtonIcon(menu, MainPanelIcon::Menu, QStringLiteral("Menu"));
-    menu->setToolTip(QStringLiteral("Show video information"));
+    setMainPanelButtonIcon(menu, MainPanelIcon::More, QStringLiteral("Info"));
+    menu->setToolTip(QStringLiteral("Show media information"));
+    menu->setProperty("audio-mode-visible", true);
     connect(menu, &QPushButton::clicked, this, &MainWindow::toggleControls);
     row1->addWidget(menu);
 
     auto* row2 = new QHBoxLayout();
     row2->setObjectName(QStringLiteral("mainPanelRow2"));
-    row2->setContentsMargins(42, 0, 0, 0);
+    row2->setContentsMargins(0, 0, 0, 0);
     row2->setSpacing(8);
+
+    m_audioModeButton = new QPushButton(m_controls);
+    setMainPanelButtonIcon(m_audioModeButton, MainPanelIcon::Headphones, QStringLiteral("Audio mode"));
+    m_audioModeButton->setProperty("audio-mode-visible", true);
+    m_audioModeButton->setProperty("main-panel-text", QStringLiteral("Music Mode"));
+    if (!m_mainPanelIcons) m_audioModeButton->setText(QStringLiteral("Music Mode"));
+    m_audioModeButton->setToolTip(QStringLiteral("Switch to Music Mode"));
+    m_audioModeButton->setFixedSize(34, 26);
+    connect(m_audioModeButton, &QPushButton::clicked, this, &MainWindow::toggleAudioMode);
+    row2->addWidget(m_audioModeButton);
+
+    // Keep the Audio Mode volume controls immediately beside the mode switch.
+    m_audioModeVolumeMuteButton = new QPushButton(QStringLiteral("Volume"), m_controls);
+    m_audioModeVolumeMuteButton->setObjectName(QStringLiteral("audioModeMuteButton"));
+    m_audioModeVolumeMuteButton->setProperty("audio-mode-visible", true);
+    m_audioModeVolumeMuteButton->setToolTip(QStringLiteral("Mute playback"));
+    m_audioModeVolumeMuteButton->setFlat(true);
+    m_audioModeVolumeMuteButton->setCursor(Qt::PointingHandCursor);
+    m_audioModeVolumeMuteButton->setVisible(false);
+    connect(m_audioModeVolumeMuteButton, &QPushButton::clicked, this, &MainWindow::toggleMute);
+    row2->addWidget(m_audioModeVolumeMuteButton);
+
+    m_audioModeVolumeSlider = new QSlider(Qt::Horizontal, m_controls);
+    m_audioModeVolumeSlider->setObjectName(QStringLiteral("audioModeVolumeSlider"));
+    m_audioModeVolumeSlider->setProperty("audio-mode-visible", true);
+    m_audioModeVolumeSlider->setRange(0, 100);
+    m_audioModeVolumeSlider->setValue(60);
+    m_audioModeVolumeSlider->setFixedWidth(140);
+    m_audioModeVolumeSlider->setVisible(false);
+    connect(m_audioModeVolumeSlider, &QSlider::valueChanged, this, &MainWindow::setVolume);
+    row2->addWidget(m_audioModeVolumeSlider);
 
     auto* controlsButton = new QPushButton(m_controls);
     setMainPanelButtonIcon(controlsButton, MainPanelIcon::Controls, QStringLiteral("Controls settings"));
     controlsButton->setToolTip(QStringLiteral("Customize mouse and keyboard controls"));
+    controlsButton->setProperty("audio-mode-visible", true);
+    controlsButton->setStyleSheet(QStringLiteral("QPushButton{color:#22c55e;}"));
     connect(controlsButton, &QPushButton::clicked, this, &MainWindow::showControlsDialog);
-    row2->addWidget(controlsButton);
 
     auto* displayButton = new QPushButton(m_controls);
     setMainPanelButtonIcon(displayButton, MainPanelIcon::Display, QStringLiteral("Display settings"));
@@ -901,11 +1185,7 @@ void MainWindow::buildUi() {
     connect(captureButton, &QPushButton::clicked, this, &MainWindow::captureScreenshot);
     row2->addWidget(captureButton);
 
-    m_rotateButton = new QPushButton(m_controls);
-    setMainPanelButtonIcon(m_rotateButton, MainPanelIcon::Rotate, QStringLiteral("Rotate video 90 degrees"));
-    m_rotateButton->setToolTip(QStringLiteral("Rotate the video 90° clockwise"));
-    connect(m_rotateButton, &QPushButton::clicked, this, &MainWindow::rotateVideo90);
-    row2->addWidget(m_rotateButton);
+    row2->addWidget(m_cropButton);
 
     m_cutProgressBar = new QProgressBar(m_controls);
     m_cutProgressBar->setObjectName(QStringLiteral("abCutProgressBar"));
@@ -929,17 +1209,64 @@ void MainWindow::buildUi() {
     connect(flipVerticalButton, &QPushButton::clicked, this, &MainWindow::toggleFlipVertical);
     row2->addWidget(flipVerticalButton);
 
+
+
+    // This expanding spacer pins the action group to the right in Video Mode.
+    // It is hidden in Audio Mode so no stretch separates the mode/volume controls.
+    auto* row2Spacer = new QWidget(m_controls);
+    row2Spacer->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+    // Keep the action group anchored at the right edge in both modes.
+    // Audio Mode therefore has the switch/volume group on the left and
+    // Loop/Shuffle/Equalizer/Controls on the right.
+    row2Spacer->setProperty("audio-mode-visible", true);
+    row2Spacer->setVisible(true);
+    row2->addWidget(row2Spacer);
+
+    auto* rightActionsLayout = new QHBoxLayout();
+    rightActionsLayout->setContentsMargins(0, 0, 0, 0);
+    rightActionsLayout->setSpacing(8);
+
+    m_loopButton = new QPushButton(m_controls);
+    setMainPanelButtonIcon(m_loopButton, MainPanelIcon::Loop, QStringLiteral("Loop current media"));
+    m_loopButton->setProperty("audio-mode-visible", true);
+    m_loopButton->setCheckable(true);
+    m_loopButton->setToolTip(QStringLiteral("Loop the current video or audio only"));
+    m_loopButton->setStyleSheet(QStringLiteral("QPushButton:checked{background-color:#14532d;border:1px solid #166534;border-radius:4px;}"));
+    connect(m_loopButton, &QPushButton::toggled, this, [this](bool enabled) {
+        m_loopEnabled = enabled;
+        const char* argsOn[] = {"set", "loop-file", "inf", nullptr};
+        const char* argsOff[] = {"set", "loop-file", "no", nullptr};
+        command(enabled ? argsOn : argsOff);
+    });
+    rightActionsLayout->addWidget(m_loopButton);
+
+    m_shuffleButton = new QPushButton(m_controls);
+    setMainPanelButtonIcon(m_shuffleButton, MainPanelIcon::Shuffle, QStringLiteral("Shuffle playlist"));
+    m_shuffleButton->setProperty("audio-mode-visible", true);
+    m_shuffleButton->setCheckable(true);
+    m_shuffleButton->setToolTip(QStringLiteral("Shuffle playlist"));
+    m_shuffleButton->setStyleSheet(QStringLiteral("QPushButton:checked{background-color:#14532d;border:1px solid #166534;border-radius:4px;}"));
+    connect(m_shuffleButton, &QPushButton::toggled, this, [this](bool enabled) {
+        m_shuffleEnabled = enabled;
+        const char* argsOn[] = {"playlist-shuffle", nullptr};
+        const char* argsOff[] = {"playlist-unshuffle", nullptr};
+        command(enabled ? argsOn : argsOff);
+    });
+    rightActionsLayout->addWidget(m_shuffleButton);
+
     auto* equalizerButton = new QPushButton(m_controls);
     setMainPanelButtonIcon(equalizerButton, MainPanelIcon::Equalizer, QStringLiteral("5-band sound equalizer"));
+    equalizerButton->setProperty("audio-mode-visible", true);
     equalizerButton->setToolTip(QStringLiteral("Open 5-band sound equalizer"));
     connect(equalizerButton, &QPushButton::clicked, this, &MainWindow::showEqualizerDialog);
-    row2->addWidget(equalizerButton);
-
-    row2->addStretch(1);
+    rightActionsLayout->addWidget(equalizerButton);
 
     auto* aboutButton = new QPushButton(m_controls);
     setMainPanelButtonIcon(aboutButton, MainPanelIcon::About, QStringLiteral("About REX Player"));
     aboutButton->setToolTip(QStringLiteral("About REX Player"));
+    aboutButton->setProperty("audio-mode-visible", false);
+
+
     connect(aboutButton, &QPushButton::clicked, this, [this] {
         QDialog dialog(this);
         dialog.setWindowTitle(QStringLiteral("About REX Player"));
@@ -1209,7 +1536,16 @@ void MainWindow::buildUi() {
 
         dialog.exec();
     });
-    row2->addWidget(aboutButton);
+    auto* aboutControlsLayout = new QHBoxLayout();
+    aboutControlsLayout->setContentsMargins(0, 0, 0, 0);
+    aboutControlsLayout->setSpacing(2);
+    aboutControlsLayout->addWidget(aboutButton);
+    aboutControlsLayout->addWidget(controlsButton);
+    rightActionsLayout->addLayout(aboutControlsLayout);
+    row2->addLayout(rightActionsLayout);
+
+    row2->setContentsMargins(0, 0, 0, 0);
+    controlsLayout->setContentsMargins(8, 5, 8, 6);
 
     controlsLayout->addLayout(row1);
     controlsLayout->addLayout(row2);
@@ -1308,7 +1644,7 @@ void MainWindow::applyMainPanelButtonMode() {
     // content geometry. Keep both modes aligned with Row 1.
     const auto row2Layouts = m_controls->findChildren<QHBoxLayout*>(QStringLiteral("mainPanelRow2"));
     for (QHBoxLayout* row2 : row2Layouts) {
-        if (row2) row2->setContentsMargins(m_mainPanelIcons ? 42 : 33, 0, 0, 0);
+        if (row2) row2->setContentsMargins(0, 0, 0, 0);
     }
 
     const auto buttons = m_controls->findChildren<QPushButton*>();
@@ -1321,7 +1657,7 @@ void MainWindow::applyMainPanelButtonMode() {
 
         if (m_mainPanelIcons) {
             button->setText(QString());
-            button->setIcon(makeMainPanelIcon(icon));
+            button->setIcon(makeMainPanelIcon(icon, icon == MainPanelIcon::Controls ? QColor("#22c55e") : QColor("#ffffff")));
             button->setIconSize(QSize(m_mainPanelIconSize, m_mainPanelIconSize));
             const QSize iconButtonSize(m_mainPanelIconSize + 14,
                                        std::max(30, m_mainPanelIconSize + 10));
@@ -1347,6 +1683,20 @@ void MainWindow::applyMainPanelButtonMode() {
     if (m_mpv) mpv_get_property(m_mpv, "mute", MPV_FORMAT_FLAG, &muted);
     updateVolumeMuteButton(muted != 0);
     updateHardwareButton();
+
+    // Recalculate the row after changing button text, icons and size policies.
+    // This keeps both icon and text modes on the same stable geometry path.
+    for (QHBoxLayout* row2 : row2Layouts) {
+        if (!row2) continue;
+        row2->invalidate();
+        row2->activate();
+    }
+    if (QLayout* controlsLayout = m_controls->layout()) {
+        controlsLayout->invalidate();
+        controlsLayout->activate();
+    }
+    m_controls->updateGeometry();
+    m_controls->update();
 }
  
 void MainWindow::applyControlFocusPolicy() {
@@ -2363,14 +2713,31 @@ void MainWindow::playPlaylistIndex(int index, bool promptResume) {
     if (!m_playlistController || !m_playlist || index < 0 || index >= m_playlistController->count()) return;
     saveCurrentPlaybackPosition();
 
+    // Skip entries that have disappeared since they were added to the playlist.
+    // Keep scanning forward so one missing item never blocks the remaining queue.
+    QString path;
+    int playableIndex = index;
+    for (; playableIndex < m_playlistController->count(); ++playableIndex) {
+        path = m_playlistController->pathAt(playableIndex);
+        if (!path.isEmpty() && QFileInfo(path).isFile()) break;
+
+        const QString missingName = QFileInfo(path).fileName().isEmpty()
+            ? QStringLiteral("Unknown file") : QFileInfo(path).fileName();
+        const QString notice = QStringLiteral("Missing file skipped: %1").arg(missingName);
+        showPlaybackOsd(notice);
+        m_runtimeLogger->append(QStringLiteral("PLAYLIST SKIP MISSING: %1").arg(path));
+    }
+    if (playableIndex >= m_playlistController->count()) {
+        m_runtimeLogger->append(QStringLiteral("PLAYLIST: no playable items remain after index %1").arg(index));
+        return;
+    }
+
     // A newly selected file starts with normal hardware decoding and
     // no manual rotation or flip transforms.
     if (m_videoTransformer) m_videoTransformer->reset();
 
-    const QString path = m_playlistController->pathAt(index);
-    if (path.isEmpty() || !QFileInfo::exists(path)) return;
-    m_playlistController->setCurrentIndex(index);
-    m_playlist->setCurrentRow(index);
+    m_playlistController->setCurrentIndex(playableIndex);
+    m_playlist->setCurrentRow(playableIndex);
     updatePlaylistCurrentRowStyle();
     const QByteArray encoded = path.toUtf8();
     const char* args[] = {"loadfile", encoded.constData(), "replace", nullptr};
@@ -2502,7 +2869,7 @@ void MainWindow::setPropertyDouble(const char* name, double value) {
 void MainWindow::updateSeekButtonLabels() { if (!m_seekBackButton || !m_seekForwardButton) return; m_seekBackButton->setToolTip(QStringLiteral("Seek backward")); m_seekForwardButton->setToolTip(QStringLiteral("Seek forward")); }
 void MainWindow::adjustVideoZoom(double amount) { setPropertyDouble("video-zoom", std::clamp(getPropertyDouble("video-zoom") + amount, -2.0, 3.0)); }
 void MainWindow::resizeWindowForVideoAspect() {
-    if (!m_mpv || isFullScreen() || isMaximized() || isMinimized() || !m_videoWidget) return;
+    if (m_audioModeActive || !m_mpv || isFullScreen() || isMaximized() || isMinimized() || !m_videoWidget) return;
 
     int64_t displayWidth = 0;
     int64_t displayHeight = 0;
@@ -4052,6 +4419,13 @@ void MainWindow::pumpMpvEvents() {
             // used to rebuild the decoder for transform mode, and that reload
             // Preserve the requested rotation and flip state.
             if (m_videoTransformer) m_videoTransformer->apply();
+            m_hasVideoTrack = !getPropertyString("video-codec").trimmed().isEmpty();
+            // Audio-only files always use Audio Mode. For video files, preserve
+            // the user's current mode across playlist navigation instead of
+            // forcing Video Mode every time a new item finishes loading.
+            if (!m_hasVideoTrack) setAudioMode(true);
+            if (m_audioModeButton) m_audioModeButton->setVisible(m_hasVideoTrack);
+            updateAudioModeInfo();
             // The video viewport is embedded in the Qt window, so mpv cannot
             // resize the parent window itself. Resize the normal window here
             // using mpv's actual display dimensions. This makes the windowed
@@ -4133,6 +4507,19 @@ void MainWindow::pumpMpvEvents() {
             }
         } else if (event->event_id == MPV_EVENT_END_FILE) {
             auto* end = static_cast<mpv_event_end_file*>(event->data);
+            if (end && end->reason == MPV_END_FILE_REASON_ERROR &&
+                m_playlistController && m_playlistController->currentIndex() >= 0) {
+                const QString failedPath = m_playlistController->pathAt(m_playlistController->currentIndex());
+                if (!failedPath.isEmpty() && !QFileInfo(failedPath).isFile()) {
+                    const QString missingName = QFileInfo(failedPath).fileName();
+                    showPlaybackOsd(QStringLiteral("Missing file skipped: %1").arg(missingName));
+                    m_runtimeLogger->append(QStringLiteral("PLAYLIST LOAD ERROR — missing file: %1").arg(failedPath));
+                    const int next = m_playlistController->nextIndex();
+                    if (next >= 0) playPlaylistIndex(next, false);
+                    else if (m_playlistController->autoplay() && m_playlistController->loop() &&
+                             m_playlistController->count() > 0) playPlaylistIndex(0, false);
+                }
+            }
             if (end && end->reason == MPV_END_FILE_REASON_EOF) {
                 // Release the display inhibitor immediately at EOF.
                 updatePlaybackInhibit(false);
@@ -4170,15 +4557,25 @@ void MainWindow::updatePlaybackUi() {
     const QString rightTime = m_showRemainingTime ? QStringLiteral("- %1").arg(formatTime(remaining)) : formatTime(duration);
     const QString currentText = formatTime(pos);
     m_timeLabel->setText(QStringLiteral("%1 / %2").arg(currentText, rightTime));
+    if (m_audioClockLabel)
+        m_audioClockLabel->setText(QStringLiteral("%1 / %2").arg(currentText, formatTime(duration)));
     m_currentTimeLabel->setText(currentText);
     m_progressTimeLabel->setText(rightTime);
-    m_timeLabel->setVisible(!m_timerBesideProgress);
-    m_currentTimeLabel->setVisible(m_timerBesideProgress);
-    m_progressTimeLabel->setVisible(m_timerBesideProgress);
+    updateAudioModeInfo();
+    m_timeLabel->setVisible(!m_timerBesideProgress && !m_audioModeActive);
+    // The elapsed-time clock at the lower-left is intentionally hidden in Audio Mode.
+    m_currentTimeLabel->setVisible(m_timerBesideProgress && !m_audioModeActive);
+    m_progressTimeLabel->setVisible(m_timerBesideProgress && !m_audioModeActive);
     updatePlayButton(paused != 0);
     int muted = 0;
     if (mpv_get_property(m_mpv, "mute", MPV_FORMAT_FLAG, &muted) < 0) muted = 0;
     updateVolumeMuteButton(muted != 0);
+    const int volume = static_cast<int>(std::clamp(getPropertyDouble("volume"), 0.0, 100.0));
+    if (m_audioModeVolumeSlider && m_audioModeVolumeSlider->value() != volume) {
+        const bool wasBlocked = m_audioModeVolumeSlider->blockSignals(true);
+        m_audioModeVolumeSlider->setValue(volume);
+        m_audioModeVolumeSlider->blockSignals(wasBlocked);
+    }
 
     // hwdec-current is a synchronous libmpv query. It changes rarely, so do
     // not poll it on every UI tick during normal playback.
@@ -4223,27 +4620,31 @@ void MainWindow::updatePlayButton(bool paused) {
 }
 
 void MainWindow::updateVolumeMuteButton(bool muted) {
-    if (!m_volumeMuteButton) return;
     const int state = muted ? 1 : 0;
     if (m_lastMutedState == state) return;
     m_lastMutedState = state;
-    m_volumeMuteButton->setToolTip(muted ? QStringLiteral("Unmute playback")
-                                         : QStringLiteral("Mute playback"));
-    if (m_mainPanelIcons) {
-        m_volumeMuteButton->setText(QString());
-        m_volumeMuteButton->setIcon(makeMainPanelIcon(
-            muted ? MainPanelIcon::MutedSpeaker : MainPanelIcon::Speaker));
-        m_volumeMuteButton->setIconSize(QSize(m_mainPanelIconSize, m_mainPanelIconSize));
-        m_volumeMuteButton->setFixedSize(m_mainPanelIconSize + 14,
-                                         std::max(30, m_mainPanelIconSize + 10));
-    } else {
-        m_volumeMuteButton->setIcon(QIcon());
-        m_volumeMuteButton->setText(muted ? QStringLiteral("Muted")
-                                          : QStringLiteral("Volume"));
-        m_volumeMuteButton->setMinimumSize(0, 30);
-        m_volumeMuteButton->setMaximumSize(QWIDGETSIZE_MAX, 30);
-        m_volumeMuteButton->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
-    }
+    const QString tooltip = muted ? QStringLiteral("Unmute playback")
+                                  : QStringLiteral("Mute playback");
+    auto updateButton = [this, muted, tooltip](QPushButton* button) {
+        if (!button) return;
+        button->setToolTip(tooltip);
+        if (m_mainPanelIcons) {
+            button->setText(QString());
+            button->setIcon(makeMainPanelIcon(
+                muted ? MainPanelIcon::MutedSpeaker : MainPanelIcon::Speaker));
+            button->setIconSize(QSize(m_mainPanelIconSize, m_mainPanelIconSize));
+            button->setFixedSize(m_mainPanelIconSize + 14,
+                                 std::max(30, m_mainPanelIconSize + 10));
+        } else {
+            button->setIcon(QIcon());
+            button->setText(muted ? QStringLiteral("Muted") : QStringLiteral("Volume"));
+            button->setMinimumSize(0, 30);
+            button->setMaximumSize(QWIDGETSIZE_MAX, 30);
+            button->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
+        }
+    };
+    updateButton(m_volumeMuteButton);
+    updateButton(m_audioModeVolumeMuteButton);
 }
 void MainWindow::increaseSubtitlePosition() {
     const double current = std::clamp(getPropertyDouble("sub-pos"), 0.0, 150.0);
@@ -5049,6 +5450,73 @@ void MainWindow::toggleFullscreen() {
 }
 
 void MainWindow::setControlsVisible(bool visible) { if (m_controls) m_controls->setVisible(visible); }
+
+void MainWindow::toggleAudioMode() {
+    if (!m_hasVideoTrack) return;
+    setAudioMode(!m_audioModeActive);
+}
+
+void MainWindow::setAudioMode(bool enabled) {
+    const bool wasAudioModeActive = m_audioModeActive;
+    if (enabled && !wasAudioModeActive && !isFullScreen() && !isMaximized() && !isMinimized()) {
+        m_preAudioModeSize = size();
+        m_audioModeSavedWindowSize = true;
+        resize(560, 520);
+    } else if (!enabled && wasAudioModeActive && m_audioModeSavedWindowSize) {
+        resize(m_preAudioModeSize);
+        m_audioModeSavedWindowSize = false;
+    }
+    m_audioModeActive = enabled;
+    if (m_videoWidget) m_videoWidget->setVisible(!enabled);
+    if (m_audioModeWidget) m_audioModeWidget->setVisible(enabled);
+    if (enabled && m_playlistDock) m_playlistDock->hide();
+    if (m_controls) {
+        const auto controls = m_controls->findChildren<QWidget*>(QString(), Qt::FindDirectChildrenOnly);
+        for (QWidget* control : controls) {
+            if (enabled) {
+                if (!wasAudioModeActive)
+                    control->setProperty("audio-mode-was-hidden", control->isHidden());
+                control->setVisible(control->property("audio-mode-visible").toBool());
+            } else if (wasAudioModeActive &&
+                       control->property("audio-mode-was-hidden").isValid()) {
+                control->setVisible(!control->property("audio-mode-was-hidden").toBool());
+                control->setProperty("audio-mode-was-hidden", QVariant());
+            }
+        }
+    }
+    if (m_audioModeButton) {
+        m_audioModeButton->setVisible(!enabled || m_hasVideoTrack);
+        const MainPanelIcon icon = enabled ? MainPanelIcon::VideoMode : MainPanelIcon::Headphones;
+        const QString label = enabled ? QStringLiteral("Video Mode") : QStringLiteral("Music Mode");
+        const QString tip = enabled ? QStringLiteral("Switch to Video Mode") : QStringLiteral("Switch to Music Mode");
+        m_audioModeButton->setProperty("main-panel-icon", static_cast<int>(icon));
+        m_audioModeButton->setProperty("main-panel-text", label);
+        m_audioModeButton->setToolTip(tip);
+        m_audioModeButton->setAccessibleName(label);
+        if (m_mainPanelIcons) m_audioModeButton->setIcon(makeMainPanelIcon(icon));
+        else m_audioModeButton->setText(label);
+    }
+    if (enabled) updateAudioModeInfo();
+}
+
+void MainWindow::updateAudioModeInfo() {
+    if (!m_mpv || !m_audioModeWidget) return;
+    QString title = getPropertyString("media-title").trimmed();
+    if (title.isEmpty()) title = getPropertyString("filename").trimmed();
+    if (title.isEmpty()) title = QStringLiteral("REX Player");
+    const QString codec = getPropertyString("audio-codec-name").trimmed().toUpper();
+    const QString sampleRate = getPropertyString("audio-params/samplerate").trimmed();
+    const QString channels = getPropertyString("audio-params/channel-count").trimmed();
+    const QString bitrate = getPropertyString("audio-bitrate").trimmed();
+    QStringList details;
+    if (!codec.isEmpty()) details << codec;
+    if (!bitrate.isEmpty()) details << QStringLiteral("%1 kb/s").arg(QString::number(bitrate.toDouble() / 1000.0, 'f', 0));
+    if (!sampleRate.isEmpty()) details << QStringLiteral("%1 kHz").arg(QString::number(sampleRate.toDouble() / 1000.0, 'f', 1));
+    if (!channels.isEmpty()) details << QStringLiteral("%1 ch").arg(channels);
+    m_audioTitleLabel->setText(title);
+    m_audioDetailsLabel->setText(details.isEmpty() ? QStringLiteral("Audio playback") : details.join(QStringLiteral("   •   ")));
+}
+
 void MainWindow::togglePlaylist() {
     if (!m_playlistDock) return;
     m_playlistDock->setVisible(!m_playlistDock->isVisible());

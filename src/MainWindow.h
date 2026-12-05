@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QMainWindow>
+#include <QSize>
 #include <QStringList>
 #include <atomic>
 #include <QPointF>
@@ -147,6 +148,9 @@ private:
     QString formatTime(double seconds) const;
     void setControlsVisible(bool visible);
     void toggleFullscreen();
+    void toggleAudioMode();
+    void setAudioMode(bool enabled);
+    void updateAudioModeInfo();
     void resizeWindowForVideoAspect();
     void showDisplayDialog();
     void showCropDialog();
@@ -169,6 +173,13 @@ private:
     QTimer m_uiTimer;
     QWidget* m_rootWidget = nullptr;
     QWidget* m_videoWidget = nullptr;
+    QWidget* m_audioModeWidget = nullptr;
+    QLabel* m_audioTitleLabel = nullptr;
+    QLabel* m_audioClockLabel = nullptr;
+    QLabel* m_audioDetailsLabel = nullptr;
+    QPushButton* m_audioModeButton = nullptr;
+    QPushButton* m_loopButton = nullptr;
+    QPushButton* m_shuffleButton = nullptr;
     QWidget* m_controls = nullptr;
     QWidget* m_fullscreenTitleBar = nullptr;
     QLabel* m_fullscreenTitleLabel = nullptr;
@@ -180,6 +191,8 @@ private:
     QSlider* m_seekSlider = nullptr;
     QSlider* m_volumeSlider = nullptr;
     QPushButton* m_volumeMuteButton = nullptr;
+    QPushButton* m_audioModeVolumeMuteButton = nullptr;
+    QSlider* m_audioModeVolumeSlider = nullptr;
     QLabel* m_timeLabel = nullptr;
     QLabel* m_currentTimeLabel = nullptr;
     QLabel* m_progressTimeLabel = nullptr;
@@ -248,6 +261,12 @@ private:
     double m_abLoopStart = -1.0;
     double m_abLoopEnd = -1.0;
     bool m_showRemainingTime = false;
+    bool m_audioModeActive = false;
+    bool m_loopEnabled = false;
+    bool m_shuffleEnabled = false;
+    QSize m_preAudioModeSize;
+    bool m_audioModeSavedWindowSize = false;
+    bool m_hasVideoTrack = false;
     bool m_showFullscreenTitleBar = true;
     qint64 m_lastPlaylistMissingCheckMs = 0;
     bool m_timerBesideProgress = false;
