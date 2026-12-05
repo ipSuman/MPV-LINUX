@@ -169,7 +169,7 @@ protected:
         body.cubicTo(125, 207, 134, 217, 149, 211);
         body.cubicTo(178, 199, 198, 158, 187, 121);
         body.cubicTo(179, 93, 149, 87, 125, 105);
-        body.close();
+        body.closeSubpath();
 
         QLinearGradient wood(52, 96, 188, 212);
         wood.setColorAt(0.0, QColor("#f2c27b"));
@@ -198,7 +198,7 @@ protected:
         neck.lineTo(132, 24);
         neck.lineTo(133, 151);
         neck.lineTo(107, 151);
-        neck.close();
+        neck.closeSubpath();
         QLinearGradient neckWood(106, 20, 134, 150);
         neckWood.setColorAt(0.0, QColor("#6c3c26"));
         neckWood.setColorAt(0.5, QColor("#3b241b"));
@@ -214,7 +214,7 @@ protected:
         head.lineTo(129, 5);
         head.quadTo(137, 6, 136, 13);
         head.lineTo(132, 29);
-        head.close();
+        head.closeSubpath();
         painter.setBrush(QColor("#5b3020"));
         painter.setPen(QPen(QColor("#291a14"), 2));
         painter.drawPath(head);
