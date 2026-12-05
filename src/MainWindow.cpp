@@ -1525,6 +1525,8 @@ void MainWindow::buildUi() {
 
         dialog.exec();
     });
+    rightActionsLayout->addWidget(aboutButton);
+
     auto* aboutControlsLayout = new QHBoxLayout();
     aboutControlsLayout->setContentsMargins(0, 0, 0, 0);
     aboutControlsLayout->setSpacing(2);
