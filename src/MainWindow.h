@@ -176,7 +176,6 @@ private:
     QWidget* m_audioModeWidget = nullptr;
     QLabel* m_audioTitleLabel = nullptr;
     QLabel* m_audioDetailsLabel = nullptr;
-    QLabel* m_audioTimeLabel = nullptr;
     QPushButton* m_audioModeButton = nullptr;
     QPushButton* m_loopButton = nullptr;
     QPushButton* m_shuffleButton = nullptr;
