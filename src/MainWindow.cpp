@@ -1248,9 +1248,9 @@ void MainWindow::buildUi() {
     m_shuffleButton->setStyleSheet(QStringLiteral("QPushButton:checked{background-color:#14532d;border:1px solid #166534;border-radius:4px;}"));
     connect(m_shuffleButton, &QPushButton::toggled, this, [this](bool enabled) {
         m_shuffleEnabled = enabled;
-        const char* argsOn[] = {"playlist-shuffle", nullptr};
-        const char* argsOff[] = {"playlist-unshuffle", nullptr};
-        command(enabled ? argsOn : argsOff);
+        if (m_playlistController) m_playlistController->setShuffle(enabled);
+        m_runtimeLogger->append(QStringLiteral("PLAYLIST SHUFFLE: %1")
+            .arg(enabled ? QStringLiteral("enabled") : QStringLiteral("disabled")));
     });
     rightActionsLayout->addWidget(m_shuffleButton);
 
@@ -4531,7 +4531,12 @@ void MainWindow::pumpMpvEvents() {
                 if (m_playlistController && m_playlistController->autoplay() && hasNext) {
                     playNext();
                 } else if (m_playlistController && m_playlistController->autoplay() && m_playlistController->loop() && hasPlaylist) {
-                    playPlaylistIndex(0, false);
+                    if (m_playlistController->shuffleEnabled()) {
+                        m_playlistController->restartShuffleCycle();
+                        playNext();
+                    } else {
+                        playPlaylistIndex(0, false);
+                    }
                 } else if (isFullScreen()) {
                     // Return to the normal window when playback really ends.
                     toggleFullscreen();
