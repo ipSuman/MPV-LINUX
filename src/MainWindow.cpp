@@ -1182,7 +1182,8 @@ void MainWindow::buildUi() {
 
 
 
-    row2->addStretch(1);
+    // Keep the Audio Mode volume group aligned toward the playback-control cluster.
+    row2->addStretch(2);
 
     m_audioModeVolumeMuteButton = new QPushButton(QStringLiteral("Volume"), m_controls);
     m_audioModeVolumeMuteButton->setObjectName(QStringLiteral("audioModeMuteButton"));
@@ -1205,6 +1206,10 @@ void MainWindow::buildUi() {
     row2->addWidget(m_audioModeVolumeSlider);
     row2->addStretch(1);
 
+    auto* rightActionsLayout = new QHBoxLayout();
+    rightActionsLayout->setContentsMargins(0, 0, 0, 0);
+    rightActionsLayout->setSpacing(8);
+
     m_loopButton = new QPushButton(m_controls);
     setMainPanelButtonIcon(m_loopButton, MainPanelIcon::Loop, QStringLiteral("Loop current media"));
     m_loopButton->setProperty("audio-mode-visible", true);
@@ -1217,7 +1222,7 @@ void MainWindow::buildUi() {
         const char* argsOff[] = {"set", "loop-file", "no", nullptr};
         command(enabled ? argsOn : argsOff);
     });
-    row2->addWidget(m_loopButton);
+    rightActionsLayout->addWidget(m_loopButton);
 
     m_shuffleButton = new QPushButton(m_controls);
     setMainPanelButtonIcon(m_shuffleButton, MainPanelIcon::Shuffle, QStringLiteral("Shuffle playlist"));
@@ -1231,14 +1236,14 @@ void MainWindow::buildUi() {
         const char* argsOff[] = {"playlist-unshuffle", nullptr};
         command(enabled ? argsOn : argsOff);
     });
-    row2->addWidget(m_shuffleButton);
+    rightActionsLayout->addWidget(m_shuffleButton);
 
     auto* equalizerButton = new QPushButton(m_controls);
     setMainPanelButtonIcon(equalizerButton, MainPanelIcon::Equalizer, QStringLiteral("5-band sound equalizer"));
     equalizerButton->setProperty("audio-mode-visible", true);
     equalizerButton->setToolTip(QStringLiteral("Open 5-band sound equalizer"));
     connect(equalizerButton, &QPushButton::clicked, this, &MainWindow::showEqualizerDialog);
-    row2->addWidget(equalizerButton);
+    rightActionsLayout->addWidget(equalizerButton);
 
     auto* aboutButton = new QPushButton(m_controls);
     setMainPanelButtonIcon(aboutButton, MainPanelIcon::About, QStringLiteral("About REX Player"));
@@ -1521,7 +1526,8 @@ void MainWindow::buildUi() {
     aboutControlsLayout->setSpacing(2);
     aboutControlsLayout->addWidget(aboutButton);
     aboutControlsLayout->addWidget(controlsButton);
-    row2->addLayout(aboutControlsLayout);
+    rightActionsLayout->addLayout(aboutControlsLayout);
+    row2->addLayout(rightActionsLayout);
 
     row2->setContentsMargins(0, 0, 0, 0);
     controlsLayout->setContentsMargins(8, 5, 8, 6);
