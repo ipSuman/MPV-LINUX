@@ -2,6 +2,7 @@
 
 #include <QString>
 #include <QStringList>
+#include <QVector>
 
 class PlaylistController {
 public:
@@ -20,6 +21,9 @@ public:
 
     int previousIndex() const;
     int nextIndex() const;
+    void setShuffle(bool enabled);
+    bool shuffleEnabled() const { return m_shuffleEnabled; }
+    void restartShuffleCycle();
 
     bool autoplay() const { return m_autoplay; }
     bool loop() const { return m_loop; }
@@ -31,4 +35,7 @@ private:
     int m_currentIndex = -1;
     bool m_autoplay = true;
     bool m_loop = false;
+    bool m_shuffleEnabled = false;
+    QVector<int> m_shuffleOrder;
+    int m_shufflePosition = -1;
 };
