@@ -36,6 +36,7 @@
 #include <QPushButton>
 #include <QProgressBar>
 #include <QPainter>
+#include <QGradient>
 #include <QPainterPath>
 #include <QPaintEvent>
 #include <QPixmap>
