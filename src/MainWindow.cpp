@@ -1660,8 +1660,6 @@ void MainWindow::applyMainPanelButtonMode() {
 
     // Recalculate the row after changing button text, icons and size policies.
     // This keeps both icon and text modes on the same stable geometry path.
-    const auto row2Layouts = m_controls->findChildren<QHBoxLayout*>(
-        QStringLiteral("mainPanelRow2"));
     for (QHBoxLayout* row2 : row2Layouts) {
         if (!row2) continue;
         row2->invalidate();
