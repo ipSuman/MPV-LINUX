@@ -1137,6 +1137,27 @@ void MainWindow::buildUi() {
     connect(m_audioModeButton, &QPushButton::clicked, this, &MainWindow::toggleAudioMode);
     row2->addWidget(m_audioModeButton);
 
+    // Keep the Audio Mode volume controls immediately beside the mode switch.
+    m_audioModeVolumeMuteButton = new QPushButton(QStringLiteral("Volume"), m_controls);
+    m_audioModeVolumeMuteButton->setObjectName(QStringLiteral("audioModeMuteButton"));
+    m_audioModeVolumeMuteButton->setProperty("audio-mode-visible", true);
+    m_audioModeVolumeMuteButton->setToolTip(QStringLiteral("Mute playback"));
+    m_audioModeVolumeMuteButton->setFlat(true);
+    m_audioModeVolumeMuteButton->setCursor(Qt::PointingHandCursor);
+    m_audioModeVolumeMuteButton->setVisible(false);
+    connect(m_audioModeVolumeMuteButton, &QPushButton::clicked, this, &MainWindow::toggleMute);
+    row2->addWidget(m_audioModeVolumeMuteButton);
+
+    m_audioModeVolumeSlider = new QSlider(Qt::Horizontal, m_controls);
+    m_audioModeVolumeSlider->setObjectName(QStringLiteral("audioModeVolumeSlider"));
+    m_audioModeVolumeSlider->setProperty("audio-mode-visible", true);
+    m_audioModeVolumeSlider->setRange(0, 100);
+    m_audioModeVolumeSlider->setValue(60);
+    m_audioModeVolumeSlider->setFixedWidth(140);
+    m_audioModeVolumeSlider->setVisible(false);
+    connect(m_audioModeVolumeSlider, &QSlider::valueChanged, this, &MainWindow::setVolume);
+    row2->addWidget(m_audioModeVolumeSlider);
+
     auto* controlsButton = new QPushButton(m_controls);
     setMainPanelButtonIcon(controlsButton, MainPanelIcon::Controls, QStringLiteral("Controls settings"));
     controlsButton->setToolTip(QStringLiteral("Customize mouse and keyboard controls"));
@@ -1182,29 +1203,13 @@ void MainWindow::buildUi() {
 
 
 
-    // Keep the Audio Mode volume group aligned toward the playback-control cluster.
-    row2->addStretch(2);
-
-    m_audioModeVolumeMuteButton = new QPushButton(QStringLiteral("Volume"), m_controls);
-    m_audioModeVolumeMuteButton->setObjectName(QStringLiteral("audioModeMuteButton"));
-    m_audioModeVolumeMuteButton->setProperty("audio-mode-visible", true);
-    m_audioModeVolumeMuteButton->setToolTip(QStringLiteral("Mute playback"));
-    m_audioModeVolumeMuteButton->setFlat(true);
-    m_audioModeVolumeMuteButton->setCursor(Qt::PointingHandCursor);
-    m_audioModeVolumeMuteButton->setVisible(false);
-    connect(m_audioModeVolumeMuteButton, &QPushButton::clicked, this, &MainWindow::toggleMute);
-    row2->addWidget(m_audioModeVolumeMuteButton);
-
-    m_audioModeVolumeSlider = new QSlider(Qt::Horizontal, m_controls);
-    m_audioModeVolumeSlider->setObjectName(QStringLiteral("audioModeVolumeSlider"));
-    m_audioModeVolumeSlider->setProperty("audio-mode-visible", true);
-    m_audioModeVolumeSlider->setRange(0, 100);
-    m_audioModeVolumeSlider->setValue(60);
-    m_audioModeVolumeSlider->setFixedWidth(140);
-    m_audioModeVolumeSlider->setVisible(false);
-    connect(m_audioModeVolumeSlider, &QSlider::valueChanged, this, &MainWindow::setVolume);
-    row2->addWidget(m_audioModeVolumeSlider);
-    row2->addStretch(1);
+    // This expanding spacer pins the action group to the right in Video Mode.
+    // It is hidden in Audio Mode so no stretch separates the mode/volume controls.
+    auto* row2Spacer = new QWidget(m_controls);
+    row2Spacer->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+    row2Spacer->setProperty("audio-mode-visible", false);
+    row2Spacer->setVisible(true);
+    row2->addWidget(row2Spacer);
 
     auto* rightActionsLayout = new QHBoxLayout();
     rightActionsLayout->setContentsMargins(0, 0, 0, 0);
@@ -1249,7 +1254,6 @@ void MainWindow::buildUi() {
     setMainPanelButtonIcon(aboutButton, MainPanelIcon::About, QStringLiteral("About REX Player"));
     aboutButton->setToolTip(QStringLiteral("About REX Player"));
     aboutButton->setProperty("audio-mode-visible", false);
-    row2->addWidget(aboutButton);
 
 
     connect(aboutButton, &QPushButton::clicked, this, [this] {
