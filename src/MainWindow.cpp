@@ -131,6 +131,134 @@ bool isMediaFile(const QFileInfo& info) {
     return info.isFile() && kMediaExtensions.contains(info.suffix().toLower());
 }
 
+// A lightweight, scalable vintage acoustic-guitar illustration for Audio Mode.
+// It is painted directly with Qt so no external image plugin or runtime asset is needed.
+class VintageGuitarArtwork final : public QWidget {
+public:
+    explicit VintageGuitarArtwork(QWidget* parent = nullptr) : QWidget(parent) {
+        setMinimumSize(190, 190);
+        setMaximumSize(250, 250);
+        setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Preferred);
+        setAttribute(Qt::WA_TransparentForMouseEvents);
+    }
+
+    QSize sizeHint() const override { return QSize(230, 230); }
+
+protected:
+    void paintEvent(QPaintEvent*) override {
+        QPainter painter(this);
+        painter.setRenderHint(QPainter::Antialiasing, true);
+        const qreal scale = std::min(width() / 230.0, height() / 230.0);
+        painter.translate((width() - 230.0 * scale) / 2.0,
+                          (height() - 230.0 * scale) / 2.0);
+        painter.scale(scale, scale);
+
+        // Soft shadow gives the instrument a little depth against the dark panel.
+        painter.setPen(Qt::NoPen);
+        painter.setBrush(QColor(0, 0, 0, 95));
+        painter.drawEllipse(QRectF(48, 197, 136, 17));
+
+        QPainterPath body;
+        body.moveTo(115, 105);
+        body.cubicTo(91, 87, 61, 93, 53, 121);
+        body.cubicTo(42, 158, 62, 199, 91, 211);
+        body.cubicTo(106, 217, 115, 207, 120, 199);
+        body.cubicTo(125, 207, 134, 217, 149, 211);
+        body.cubicTo(178, 199, 198, 158, 187, 121);
+        body.cubicTo(179, 93, 149, 87, 125, 105);
+        body.close();
+
+        QLinearGradient wood(52, 96, 188, 212);
+        wood.setColorAt(0.0, QColor("#f2c27b"));
+        wood.setColorAt(0.38, QColor("#b96e32"));
+        wood.setColorAt(0.72, QColor("#8a451f"));
+        wood.setColorAt(1.0, QColor("#e4a65b"));
+        painter.setBrush(wood);
+        painter.setPen(QPen(QColor("#4b2819"), 3));
+        painter.drawPath(body);
+
+        QPainterPath innerRim;
+        innerRim.moveTo(115, 111);
+        innerRim.cubicTo(94, 96, 68, 101, 61, 126);
+        innerRim.cubicTo(52, 158, 69, 191, 94, 202);
+        innerRim.cubicTo(108, 208, 115, 196, 120, 189);
+        innerRim.cubicTo(125, 196, 132, 208, 146, 202);
+        innerRim.cubicTo(171, 191, 188, 158, 179, 126);
+        innerRim.cubicTo(172, 101, 146, 96, 125, 111);
+        painter.setBrush(Qt::NoBrush);
+        painter.setPen(QPen(QColor("#f6d49a"), 2.2));
+        painter.drawPath(innerRim);
+
+        // Neck and headstock.
+        QPainterPath neck;
+        neck.moveTo(108, 24);
+        neck.lineTo(132, 24);
+        neck.lineTo(133, 151);
+        neck.lineTo(107, 151);
+        neck.close();
+        QLinearGradient neckWood(106, 20, 134, 150);
+        neckWood.setColorAt(0.0, QColor("#6c3c26"));
+        neckWood.setColorAt(0.5, QColor("#3b241b"));
+        neckWood.setColorAt(1.0, QColor("#8a5734"));
+        painter.setBrush(neckWood);
+        painter.setPen(QPen(QColor("#291a14"), 2));
+        painter.drawPath(neck);
+
+        QPainterPath head;
+        head.moveTo(108, 29);
+        head.lineTo(104, 13);
+        head.quadTo(103, 6, 111, 5);
+        head.lineTo(129, 5);
+        head.quadTo(137, 6, 136, 13);
+        head.lineTo(132, 29);
+        head.close();
+        painter.setBrush(QColor("#5b3020"));
+        painter.setPen(QPen(QColor("#291a14"), 2));
+        painter.drawPath(head);
+
+        // Sound hole and decorative rosette.
+        painter.setBrush(QColor("#2b1711"));
+        painter.setPen(QPen(QColor("#f1c27c"), 3));
+        painter.drawEllipse(QPointF(120, 151), 18, 18);
+        painter.setPen(QPen(QColor("#d99b55"), 1.2));
+        painter.drawEllipse(QPointF(120, 151), 22, 22);
+        painter.setPen(QPen(QColor("#130e0b"), 1));
+        painter.drawEllipse(QPointF(120, 151), 13, 13);
+
+        // Bridge.
+        painter.setPen(QPen(QColor("#3c2116"), 2));
+        painter.setBrush(QColor("#4b2a1c"));
+        painter.drawRoundedRect(QRectF(105, 177, 30, 7), 2, 2);
+        painter.setPen(QPen(QColor("#e9c98e"), 1));
+
+        // Frets, strings, and tuning pegs.
+        painter.setPen(QPen(QColor("#c9a16b"), 1.1));
+        for (int y = 38; y <= 137; y += 11)
+            painter.drawLine(108, y, 132, y);
+        painter.setPen(QPen(QColor("#ead9b7"), 0.75));
+        for (int x = 114; x <= 126; x += 2)
+            painter.drawLine(x, 18, x, 181);
+        painter.setPen(QPen(QColor("#d6c4a2"), 1.4));
+        for (int y : {9, 15, 22}) {
+            painter.drawLine(105, y, 99, y - 2);
+            painter.drawLine(135, y, 141, y - 2);
+        }
+        painter.setPen(Qt::NoPen);
+        painter.setBrush(QColor("#d8c6a6"));
+        for (int y : {7, 14, 21}) {
+            painter.drawEllipse(QPointF(98, y - 2), 3, 3);
+            painter.drawEllipse(QPointF(142, y - 2), 3, 3);
+        }
+
+        // Small amber highlight on the upper bout.
+        QRadialGradient glint(83, 122, 40);
+        glint.setColorAt(0.0, QColor(255, 226, 171, 95));
+        glint.setColorAt(1.0, QColor(255, 226, 171, 0));
+        painter.setBrush(glint);
+        painter.drawEllipse(QRectF(55, 98, 70, 65));
+    }
+};
+
 bool wheelModeMatches(const QString& mode, Qt::KeyboardModifiers modifiers) {
     if (mode == QStringLiteral("wheel")) return modifiers == Qt::NoModifier;
     if (mode == QStringLiteral("shift-wheel")) return modifiers == Qt::ShiftModifier;
@@ -670,22 +798,24 @@ void MainWindow::buildUi() {
         "QLabel{color:#f4f0e8;border:0;}"));
     auto* audioLayout = new QVBoxLayout(m_audioModeWidget);
     audioLayout->setContentsMargins(28, 22, 28, 22);
-    audioLayout->setSpacing(10);
+    audioLayout->setSpacing(9);
     audioLayout->addStretch(1);
+
+    auto* guitarArtwork = new VintageGuitarArtwork(m_audioModeWidget);
+    guitarArtwork->setObjectName(QStringLiteral("audioModeGuitarArtwork"));
+    audioLayout->addWidget(guitarArtwork, 0, Qt::AlignHCenter);
+
     m_audioTitleLabel = new QLabel(QStringLiteral("REX Player"), m_audioModeWidget);
     m_audioTitleLabel->setAlignment(Qt::AlignCenter);
     m_audioTitleLabel->setWordWrap(true);
-    m_audioTitleLabel->setStyleSheet(QStringLiteral("font-size:26px;font-weight:700;"));
+    m_audioTitleLabel->setStyleSheet(QStringLiteral("font-size:24px;font-weight:700;color:#f5e8d2;"));
     audioLayout->addWidget(m_audioTitleLabel);
     m_audioDetailsLabel = new QLabel(QStringLiteral("Audio playback"), m_audioModeWidget);
     m_audioDetailsLabel->setAlignment(Qt::AlignCenter);
-    m_audioDetailsLabel->setStyleSheet(QStringLiteral("color:#c7c3bb;font-size:13px;"));
+    m_audioDetailsLabel->setWordWrap(true);
+    m_audioDetailsLabel->setStyleSheet(QStringLiteral("color:#c7b9a6;font-size:13px;"));
     audioLayout->addWidget(m_audioDetailsLabel);
     audioLayout->addStretch(1);
-    m_audioTimeLabel = new QLabel(QStringLiteral("00:00  /  00:00"), m_audioModeWidget);
-    m_audioTimeLabel->setAlignment(Qt::AlignCenter);
-    m_audioTimeLabel->setStyleSheet(QStringLiteral("color:#f4d66d;font-size:18px;font-weight:600;"));
-    audioLayout->addWidget(m_audioTimeLabel);
     layout->addWidget(m_audioModeWidget, 1);
     m_audioModeWidget->hide();
 
@@ -772,12 +902,14 @@ void MainWindow::buildUi() {
 
     m_currentTimeLabel = new QLabel(QStringLiteral("00:00"), m_controls);
     m_currentTimeLabel->setFixedWidth(64);
+    m_currentTimeLabel->setProperty("audio-mode-visible", false);
     m_currentTimeLabel->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Preferred);
     m_currentTimeLabel->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
     progressRow->addWidget(m_currentTimeLabel);
 
     m_seekSlider = new QSlider(Qt::Horizontal, m_controls);
     m_seekSlider->setRange(0, 1000);
+    m_seekSlider->setProperty("audio-mode-visible", true);
     m_seekSlider->setTracking(false);
     m_seekSlider->installEventFilter(this);
     connect(m_seekSlider, &QSlider::sliderPressed, this, [this] { m_seeking = true; });
@@ -789,6 +921,7 @@ void MainWindow::buildUi() {
 
     m_progressTimeLabel = new QLabel(QStringLiteral("00:00"), m_controls);
     m_progressTimeLabel->setFixedWidth(64);
+    m_progressTimeLabel->setProperty("audio-mode-visible", false);
     m_progressTimeLabel->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Preferred);
     m_progressTimeLabel->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
     m_progressTimeLabel->setToolTip(QStringLiteral("Click to switch between total and remaining time"));
@@ -4398,10 +4531,10 @@ void MainWindow::updatePlaybackUi() {
     m_currentTimeLabel->setText(currentText);
     m_progressTimeLabel->setText(rightTime);
     updateAudioModeInfo();
-    m_timeLabel->setVisible(!m_timerBesideProgress);
+    m_timeLabel->setVisible(!m_timerBesideProgress && !m_audioModeActive);
     // The elapsed-time clock at the lower-left is intentionally hidden in Audio Mode.
     m_currentTimeLabel->setVisible(m_timerBesideProgress && !m_audioModeActive);
-    m_progressTimeLabel->setVisible(m_timerBesideProgress);
+    m_progressTimeLabel->setVisible(m_timerBesideProgress && !m_audioModeActive);
     updatePlayButton(paused != 0);
     int muted = 0;
     if (mpv_get_property(m_mpv, "mute", MPV_FORMAT_FLAG, &muted) < 0) muted = 0;
@@ -5297,7 +5430,7 @@ void MainWindow::setAudioMode(bool enabled) {
     if (enabled && !wasAudioModeActive && !isFullScreen() && !isMaximized() && !isMinimized()) {
         m_preAudioModeSize = size();
         m_audioModeSavedWindowSize = true;
-        resize(350, 120);
+        resize(560, 520);
     } else if (!enabled && wasAudioModeActive && m_audioModeSavedWindowSize) {
         resize(m_preAudioModeSize);
         m_audioModeSavedWindowSize = false;
@@ -5351,7 +5484,6 @@ void MainWindow::updateAudioModeInfo() {
     if (!channels.isEmpty()) details << QStringLiteral("%1 ch").arg(channels);
     m_audioTitleLabel->setText(title);
     m_audioDetailsLabel->setText(details.isEmpty() ? QStringLiteral("Audio playback") : details.join(QStringLiteral("   •   ")));
-    m_audioTimeLabel->setText(QStringLiteral("%1  /  %2").arg(formatTime(getPropertyDouble("time-pos")), formatTime(getPropertyDouble("duration"))));
 }
 
 void MainWindow::togglePlaylist() {
