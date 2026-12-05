@@ -1000,7 +1000,6 @@ void MainWindow::buildUi() {
     m_audioModeButton->setToolTip(QStringLiteral("Switch to Music Mode"));
     m_audioModeButton->setFixedSize(34, 26);
     connect(m_audioModeButton, &QPushButton::clicked, this, &MainWindow::toggleAudioMode);
-    row2->addWidget(m_audioModeButton);
 
     auto* controlsButton = new QPushButton(m_controls);
     setMainPanelButtonIcon(controlsButton, MainPanelIcon::Controls, QStringLiteral("Controls settings"));
@@ -1023,12 +1022,6 @@ void MainWindow::buildUi() {
     row2->addWidget(captureButton);
 
     row2->addWidget(m_cropButton);
-
-    m_rotateButton = new QPushButton(m_controls);
-    setMainPanelButtonIcon(m_rotateButton, MainPanelIcon::Rotate, QStringLiteral("Rotate video 90 degrees"));
-    m_rotateButton->setToolTip(QStringLiteral("Rotate the video 90° clockwise"));
-    connect(m_rotateButton, &QPushButton::clicked, this, &MainWindow::rotateVideo90);
-    row2->addWidget(m_rotateButton);
 
     m_cutProgressBar = new QProgressBar(m_controls);
     m_cutProgressBar->setObjectName(QStringLiteral("abCutProgressBar"));
@@ -1110,6 +1103,7 @@ void MainWindow::buildUi() {
     equalizerButton->setToolTip(QStringLiteral("Open 5-band sound equalizer"));
     connect(equalizerButton, &QPushButton::clicked, this, &MainWindow::showEqualizerDialog);
     row2->addWidget(equalizerButton);
+    row2->addWidget(m_audioModeButton);
 
     auto* aboutButton = new QPushButton(m_controls);
     setMainPanelButtonIcon(aboutButton, MainPanelIcon::About, QStringLiteral("About REX Player"));
