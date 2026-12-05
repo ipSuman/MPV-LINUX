@@ -889,7 +889,6 @@ void MainWindow::buildUi() {
     m_controls->setStyleSheet(QStringLiteral(
         "QWidget#controls{background:#171717;color:#eee;}"
         "QPushButton{background:transparent;color:#eee;border:0;padding:4px 6px;}"
-        "QPushButton[second-row-control=\"true\"]{padding-right:0px;}"
         "QPushButton:hover{background:#303030;border-radius:5px;}"
         "QSlider::groove:horizontal{height:4px;background:#555;border-radius:2px;}"
         "QSlider::handle:horizontal{width:12px;margin:-4px 0;border-radius:6px;background:#ddd;}"
@@ -1136,6 +1135,7 @@ void MainWindow::buildUi() {
     m_audioModeButton->setToolTip(QStringLiteral("Switch to Music Mode"));
     m_audioModeButton->setFixedSize(34, 26);
     connect(m_audioModeButton, &QPushButton::clicked, this, &MainWindow::toggleAudioMode);
+    row2->addWidget(m_audioModeButton);
 
     auto* controlsButton = new QPushButton(m_controls);
     setMainPanelButtonIcon(controlsButton, MainPanelIcon::Controls, QStringLiteral("Controls settings"));
@@ -1239,7 +1239,6 @@ void MainWindow::buildUi() {
     equalizerButton->setToolTip(QStringLiteral("Open 5-band sound equalizer"));
     connect(equalizerButton, &QPushButton::clicked, this, &MainWindow::showEqualizerDialog);
     row2->addWidget(equalizerButton);
-    row2->addWidget(m_audioModeButton);
 
     auto* aboutButton = new QPushButton(m_controls);
     setMainPanelButtonIcon(aboutButton, MainPanelIcon::About, QStringLiteral("About REX Player"));
@@ -1519,19 +1518,6 @@ void MainWindow::buildUi() {
     });
     row2->addWidget(aboutButton);
 
-    for (int i = 0; i < row2->count(); ++i) {
-        if (auto* button = qobject_cast<QPushButton*>(row2->itemAt(i)->widget())) {
-            button->setProperty("second-row-control", true);
-            // Qt style sheets do not reliably re-evaluate dynamic-property selectors
-            // until the widget is polished again. Reapply the row-specific zero-right-
-            // padding rule now so a later layout/style pass cannot restore the gap.
-            if (QStyle* buttonStyle = button->style()) {
-                buttonStyle->unpolish(button);
-                buttonStyle->polish(button);
-            }
-            button->updateGeometry();
-        }
-    }
     row2->setContentsMargins(0, 0, 0, 0);
     controlsLayout->setContentsMargins(8, 5, 8, 6);
 
@@ -1671,6 +1657,22 @@ void MainWindow::applyMainPanelButtonMode() {
     if (m_mpv) mpv_get_property(m_mpv, "mute", MPV_FORMAT_FLAG, &muted);
     updateVolumeMuteButton(muted != 0);
     updateHardwareButton();
+
+    // Recalculate the row after changing button text, icons and size policies.
+    // This keeps both icon and text modes on the same stable geometry path.
+    const auto row2Layouts = m_controls->findChildren<QHBoxLayout*>(
+        QStringLiteral("mainPanelRow2"));
+    for (QHBoxLayout* row2 : row2Layouts) {
+        if (!row2) continue;
+        row2->invalidate();
+        row2->activate();
+    }
+    if (QLayout* controlsLayout = m_controls->layout()) {
+        controlsLayout->invalidate();
+        controlsLayout->activate();
+    }
+    m_controls->updateGeometry();
+    m_controls->update();
 }
  
 void MainWindow::applyControlFocusPolicy() {
