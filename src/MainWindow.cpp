@@ -1203,6 +1203,7 @@ void MainWindow::buildUi() {
     m_audioModeVolumeSlider->setVisible(false);
     connect(m_audioModeVolumeSlider, &QSlider::valueChanged, this, &MainWindow::setVolume);
     row2->addWidget(m_audioModeVolumeSlider);
+    row2->addStretch(1);
 
     m_loopButton = new QPushButton(m_controls);
     setMainPanelButtonIcon(m_loopButton, MainPanelIcon::Loop, QStringLiteral("Loop current media"));
