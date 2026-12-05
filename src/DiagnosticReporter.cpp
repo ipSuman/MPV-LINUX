@@ -11,6 +11,7 @@
 #include <QWidget>
 
 #include <utility>
+#include <cstdint>
 
 #include "MpvNodeUtils.h"
 #include "PlaylistController.h"
@@ -100,6 +101,14 @@ void DiagnosticReporter::saveReport() {
         }
     };
 
+    auto writeInt64 = [&out, this](const char* key, const char* label) {
+        if (!m_mpv) return;
+        std::int64_t value = 0;
+        if (mpv_get_property(m_mpv, key, MPV_FORMAT_INT64, &value) >= 0) {
+            out << label << ": " << value << "\n";
+        }
+    };
+
     out << "Playback / Media\n----------------\n";
     writeString("path", "Path");
     writeString("filename", "Filename");
@@ -119,11 +128,11 @@ void DiagnosticReporter::saveReport() {
     writeString("video-params/primaries", "Color primaries");
     writeString("video-params/transfer", "Color transfer");
     writeDouble("video-params/rotate", "Rotation");
-    writeString("audio-codec", "Audio codec");
-    writeString("audio-format", "Audio format");
-    writeDouble("audio-samplerate", "Audio sample rate");
-    writeString("audio-channels", "Audio channels");
-    writeString("audio-channel-layout", "Audio channel layout");
+    writeString("audio-codec-name", "Audio codec");
+    writeString("audio-params/format", "Audio format");
+    writeInt64("audio-params/samplerate", "Audio sample rate (Hz)");
+    writeInt64("audio-params/channel-count", "Audio channel count");
+    writeString("audio-params/channel-layout", "Audio channel layout");
     writeDouble("audio-bitrate", "Audio bitrate");
     writeString("hwdec", "HW decoder setting");
     writeString("hwdec-current", "Active HW decoder");

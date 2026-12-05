@@ -32,6 +32,8 @@ private:
     int m_rotation = 0;
     bool m_flipHorizontal = false;
     bool m_flipVertical = false;
+    bool m_appliedFlipHorizontal = false;
+    bool m_appliedFlipVertical = false;
     bool m_flipHwdecOverride = false;
     QString m_flipPreHwdec;
 };
