@@ -813,6 +813,14 @@ void MainWindow::buildUi() {
     m_audioTitleLabel->setWordWrap(true);
     m_audioTitleLabel->setStyleSheet(QStringLiteral("font-size:24px;font-weight:700;color:#f5e8d2;"));
     audioLayout->addWidget(m_audioTitleLabel);
+
+    m_audioClockLabel = new QLabel(QStringLiteral("00:00 / 00:00"), m_audioModeWidget);
+    m_audioClockLabel->setObjectName(QStringLiteral("audioModeClockLabel"));
+    m_audioClockLabel->setAlignment(Qt::AlignCenter);
+    m_audioClockLabel->setStyleSheet(QStringLiteral(
+        "font-size:30px;font-weight:800;color:#ffd43b;letter-spacing:1px;"));
+    audioLayout->addWidget(m_audioClockLabel);
+
     m_audioDetailsLabel = new QLabel(QStringLiteral("Audio playback"), m_audioModeWidget);
     m_audioDetailsLabel->setAlignment(Qt::AlignCenter);
     m_audioDetailsLabel->setWordWrap(true);
@@ -1207,7 +1215,10 @@ void MainWindow::buildUi() {
     // It is hidden in Audio Mode so no stretch separates the mode/volume controls.
     auto* row2Spacer = new QWidget(m_controls);
     row2Spacer->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
-    row2Spacer->setProperty("audio-mode-visible", false);
+    // Keep the action group anchored at the right edge in both modes.
+    // Audio Mode therefore has the switch/volume group on the left and
+    // Loop/Shuffle/Equalizer/Controls on the right.
+    row2Spacer->setProperty("audio-mode-visible", true);
     row2Spacer->setVisible(true);
     row2->addWidget(row2Spacer);
 
@@ -4546,6 +4557,8 @@ void MainWindow::updatePlaybackUi() {
     const QString rightTime = m_showRemainingTime ? QStringLiteral("- %1").arg(formatTime(remaining)) : formatTime(duration);
     const QString currentText = formatTime(pos);
     m_timeLabel->setText(QStringLiteral("%1 / %2").arg(currentText, rightTime));
+    if (m_audioClockLabel)
+        m_audioClockLabel->setText(QStringLiteral("%1 / %2").arg(currentText, formatTime(duration)));
     m_currentTimeLabel->setText(currentText);
     m_progressTimeLabel->setText(rightTime);
     updateAudioModeInfo();
