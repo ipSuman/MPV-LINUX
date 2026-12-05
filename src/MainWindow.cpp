@@ -1515,8 +1515,12 @@ void MainWindow::buildUi() {
 
         dialog.exec();
     });
-    row2->addWidget(aboutButton);
-    row2->addWidget(controlsButton);
+    auto* aboutControlsLayout = new QHBoxLayout();
+    aboutControlsLayout->setContentsMargins(0, 0, 0, 0);
+    aboutControlsLayout->setSpacing(2);
+    aboutControlsLayout->addWidget(aboutButton);
+    aboutControlsLayout->addWidget(controlsButton);
+    row2->addLayout(aboutControlsLayout);
 
     row2->setContentsMargins(0, 0, 0, 0);
     controlsLayout->setContentsMargins(8, 5, 8, 6);
