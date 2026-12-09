@@ -102,6 +102,9 @@
 
 
 namespace {
+constexpr uint64_t kEqualizerRemoveCommandId = 0x5245584551000001ULL;
+constexpr uint64_t kEqualizerAddCommandId = 0x5245584551000002ULL;
+
 const QStringList kMediaExtensions = {
     QStringLiteral("mp4"), QStringLiteral("mkv"), QStringLiteral("webm"),
     QStringLiteral("avi"), QStringLiteral("mov"), QStringLiteral("m4v"),
@@ -2632,9 +2635,11 @@ bool MainWindow::initializeMpv() {
     m_runtimeLogger->append(QStringLiteral("initializeMpv: mpv_initialize succeeded"));
     // Normal playback keeps mpv informational logging disabled because it can be
     // high-frequency. Verbose logging is an explicit opt-in from Controls.
-    const int logResult = mpv_request_log_messages(m_mpv, m_verboseLogging ? "info" : "no");
+    // Keep warnings/errors enabled during ordinary playback so rejected audio
+    // filters are visible in diagnostics; verbose mode additionally enables info.
+    const int logResult = mpv_request_log_messages(m_mpv, m_verboseLogging ? "info" : "warn");
     m_runtimeLogger->append(QStringLiteral("initializeMpv: mpv log level=%1, result=%2")
-        .arg(m_verboseLogging ? QStringLiteral("info") : QStringLiteral("disabled"))
+        .arg(m_verboseLogging ? QStringLiteral("info") : QStringLiteral("warn"))
         .arg(logResult));
     setPropertyDouble("saturation", m_saturation);
     setPropertyDouble("brightness", m_brightness);
@@ -4020,7 +4025,11 @@ void MainWindow::applyEqualizer() {
     if (!m_mpv) return;
 
     const char* removeArgs[] = {"change-list", "af", "remove", "@rex-equalizer", nullptr};
-    mpv_command_async(m_mpv, 0, removeArgs);
+    const int removeResult = mpv_command_async(m_mpv, kEqualizerRemoveCommandId, removeArgs);
+    if (removeResult < 0 && m_runtimeLogger) {
+        m_runtimeLogger->append(QStringLiteral("EQUALIZER: could not queue old-filter removal: %1")
+            .arg(QString::fromUtf8(mpv_error_string(removeResult))));
+    }
 
     if (!m_equalizerEnabled && !m_powerBarEnabled && m_stereoSeparationPercent == 100) {
         if (m_runtimeLogger) m_runtimeLogger->append(QStringLiteral("EQUALIZER: disabled; power bar disabled"));
@@ -4065,7 +4074,14 @@ void MainWindow::applyEqualizer() {
         .arg(filters.join(QLatin1Char(',')));
     const QByteArray encoded = filter.toUtf8();
     const char* addArgs[] = {"change-list", "af", "append", encoded.constData(), nullptr};
-    mpv_command_async(m_mpv, 0, addArgs);
+    const int addResult = mpv_command_async(m_mpv, kEqualizerAddCommandId, addArgs);
+    if (m_runtimeLogger) {
+        m_runtimeLogger->append(QStringLiteral("EQUALIZER: submitting audio filter chain: %1").arg(filter));
+        if (addResult < 0) {
+            m_runtimeLogger->append(QStringLiteral("EQUALIZER: could not queue filter chain: %1")
+                .arg(QString::fromUtf8(mpv_error_string(addResult))));
+        }
+    }
 
     if (m_runtimeLogger) {
         m_runtimeLogger->append(
@@ -4092,10 +4108,11 @@ void MainWindow::applyEqualizer() {
 void MainWindow::showEqualizerDialog() {
     if (!m_mpv) return;
 
-    QDialog dialog(this);
+    // Make this a genuinely independent top-level window. A transient child
+    // dialog can be grouped/moved with the player by some Wayland compositors.
+    QDialog dialog(nullptr, Qt::Window);
     dialog.setWindowTitle(QStringLiteral("10-Band Sound Equalizer"));
     dialog.setModal(true);
-    dialog.setWindowFlags(dialog.windowFlags() | Qt::Window);
     dialog.resize(720, 560); // 30% taller than the previous 430 px layout.
 
     auto* layout = new QVBoxLayout(&dialog);
@@ -4590,6 +4607,22 @@ void MainWindow::pumpMpvEvents() {
                 QStringLiteral("MPV_EVENT: %1 (%2)")
                     .arg(mpvEventName(event->event_id))
                     .arg(event->event_id));
+        }
+
+        if (event->event_id == MPV_EVENT_COMMAND_REPLY &&
+            (event->reply_userdata == kEqualizerRemoveCommandId ||
+             event->reply_userdata == kEqualizerAddCommandId)) {
+            const bool adding = event->reply_userdata == kEqualizerAddCommandId;
+            const QString operation = adding
+                ? QStringLiteral("filter-chain append")
+                : QStringLiteral("previous filter removal");
+            if (event->error < 0) {
+                m_runtimeLogger->append(QStringLiteral("EQUALIZER: mpv %1 failed: %2")
+                    .arg(operation, QString::fromUtf8(mpv_error_string(event->error))));
+            } else {
+                m_runtimeLogger->append(QStringLiteral("EQUALIZER: mpv %1 accepted")
+                    .arg(operation));
+            }
         }
 
         if (event->event_id == MPV_EVENT_LOG_MESSAGE && event->data) {
