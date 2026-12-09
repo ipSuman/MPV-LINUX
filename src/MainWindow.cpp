@@ -4096,12 +4096,56 @@ void MainWindow::showEqualizerDialog() {
     slidersLayout->setContentsMargins(4, 4, 4, 4);
     slidersLayout->setSpacing(5);
     std::array<QSlider*, 10> sliders{};
+    std::array<QLabel*, 10> gainValues{};
     bool applyingPreset = false;
 
     auto syncGains = [this, &sliders] {
         for (int i = 0; i < 10; ++i)
             m_equalizerGains[static_cast<size_t>(i)] = sliders[static_cast<size_t>(i)]->value();
     };
+
+    // The master control scales the whole current EQ curve from a snapshot
+    // taken when the user starts dragging. 100% leaves the curve unchanged.
+    auto* masterColumn = new QVBoxLayout();
+    masterColumn->setContentsMargins(0, 0, 6, 0);
+    masterColumn->setSpacing(6);
+    auto* masterValue = new QLabel(QStringLiteral("100%"), &dialog);
+    masterValue->setAlignment(Qt::AlignHCenter | Qt::AlignVCenter);
+    auto* masterSlider = new QSlider(Qt::Vertical, &dialog);
+    masterSlider->setRange(0, 200);
+    masterSlider->setSingleStep(5);
+    masterSlider->setPageStep(20);
+    masterSlider->setValue(100);
+    masterSlider->setToolTip(QStringLiteral("Scale all EQ bands proportionally: 0% to 200%"));
+    masterSlider->setFixedWidth(30);
+    masterSlider->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Expanding);
+    auto* masterName = new QLabel(QStringLiteral("Curve"), &dialog);
+    masterName->setAlignment(Qt::AlignHCenter | Qt::AlignVCenter);
+    masterColumn->addWidget(masterValue);
+    masterColumn->addWidget(masterSlider, 1, Qt::AlignHCenter);
+    masterColumn->addWidget(masterName);
+    slidersLayout->addLayout(masterColumn);
+
+    std::array<int, 10> masterBaseGains = m_equalizerGains;
+    connect(masterSlider, &QSlider::sliderPressed, &dialog, [this, &masterBaseGains] {
+        masterBaseGains = m_equalizerGains;
+    });
+    connect(masterSlider, &QSlider::valueChanged, &dialog,
+            [this, &masterBaseGains, &sliders, &gainValues, masterValue, preset](int percent) {
+        masterValue->setText(QStringLiteral("%1%").arg(percent));
+        preset->setCurrentIndex(0);
+        for (int i = 0; i < 10; ++i) {
+            const int scaled = std::clamp(
+                static_cast<int>(std::lround(masterBaseGains[static_cast<size_t>(i)] * percent / 100.0)),
+                -12, 12);
+            sliders[static_cast<size_t>(i)]->setValue(scaled);
+            gainValues[static_cast<size_t>(i)]->setText(QStringLiteral("%1 dB").arg(scaled));
+        }
+    });
+    connect(masterSlider, &QSlider::sliderReleased, &dialog, [this, &syncGains] {
+        syncGains();
+        if (m_equalizerEnabled) applyEqualizer();
+    });
 
     for (int i = 0; i < 10; ++i) {
         auto* column = new QVBoxLayout();
@@ -4124,6 +4168,7 @@ void MainWindow::showEqualizerDialog() {
         column->addWidget(name);
         slidersLayout->addLayout(column, 1);
         sliders[static_cast<size_t>(i)] = slider;
+        gainValues[static_cast<size_t>(i)] = value;
 
         connect(slider, &QSlider::valueChanged, &dialog, [value, preset, &applyingPreset](int gain) {
             value->setText(QStringLiteral("%1 dB").arg(gain));
