@@ -281,6 +281,7 @@ private:
     int m_equalizerCurvePercent = 100;
     int m_equalizerOffsetPercent = 0;
     bool m_equalizerMasterBaseInitialized = false;
+    int m_stereoSeparationPercent = 100;
     bool m_powerBarEnabled = false;
     double m_powerBarPercent = 100.0;
     bool m_promptResumeNextLoad = false;
