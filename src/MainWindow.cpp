@@ -33,6 +33,7 @@
 #include <QMessageBox>
 #include <QMimeData>
 #include <QMouseEvent>
+#include <QNativeGestureEvent>
 #include <QPushButton>
 #include <QProgressBar>
 #include <QPainter>
@@ -5301,6 +5302,24 @@ void MainWindow::keyReleaseEvent(QKeyEvent* event) {
 }
 
 bool MainWindow::eventFilter(QObject* watched, QEvent* event) {
+    // Touchpad pinch gestures arrive as native zoom gestures on platforms
+    // that expose them through Qt. Positive magnification zooms in; negative
+    // magnification zooms out. mpv's video-zoom is measured in powers of two,
+    // so convert the native scale delta to the equivalent logarithmic step.
+    if (watched == m_videoWidget && event->type() == QEvent::NativeGesture) {
+        auto* gesture = static_cast<QNativeGestureEvent*>(event);
+        if (gesture->gestureType() == Qt::ZoomNativeGesture &&
+            !m_audioModeActive && m_mpv) {
+            const double magnification = gesture->value();
+            if (std::isfinite(magnification) && magnification > -1.0 &&
+                std::abs(magnification) > 0.0001) {
+                adjustVideoZoom(std::log2(1.0 + magnification));
+            }
+            event->accept();
+            return true;
+        }
+    }
+
     // The libmpv video surface is a native child window on Windows. It can
     // become the actual keyboard event receiver instead of MainWindow.
     // Route player key events through the same handlers so shortcuts and
