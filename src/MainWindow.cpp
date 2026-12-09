@@ -59,6 +59,7 @@
 #include <QSettings>
 #include <QScreen>
 #include <QScrollArea>
+#include <QSignalBlocker>
 #include <QSizePolicy>
 #include <QShortcut>
 #include <QSlider>
@@ -4038,12 +4039,11 @@ void MainWindow::applyEqualizer() {
     }
 
     if (m_stereoSeparationPercent != 100) {
-        // FFmpeg extrastereo uses 0 for the untouched stereo image. Negative
-        // values narrow the image; positive values increase L/R difference.
-        // Map 0% to mono (-0.5), 100% to neutral (0), and 300% to +2.
-        const double multiplier = m_stereoSeparationPercent <= 100
-            ? (m_stereoSeparationPercent - 100) / 200.0
-            : (m_stereoSeparationPercent - 100) / 100.0;
+        // FFmpeg extrastereo scales the L-R (Side) component around the
+        // unchanged L+R (Mid) component: 0 = mono, 1 = original, 3 = 3x Side.
+        // Keep the mapping literal so the percentage shown always matches
+        // the actual width multiplier.
+        const double multiplier = m_stereoSeparationPercent / 100.0;
         filters << QStringLiteral("extrastereo=m=%1").arg(multiplier, 0, 'f', 3);
     }
 
@@ -4068,6 +4068,11 @@ void MainWindow::applyEqualizer() {
                     QString::number(m_equalizerGains[2]),
                     QString::number(m_equalizerGains[3]),
                     QString::number(m_equalizerGains[4])
+                    QString::number(m_equalizerGains[5]),
+                    QString::number(m_equalizerGains[6]),
+                    QString::number(m_equalizerGains[7]),
+                    QString::number(m_equalizerGains[8]),
+                    QString::number(m_equalizerGains[9])
                 }.join(QStringLiteral(",")))
                 .arg(m_stereoSeparationPercent)
                 .arg(m_powerBarEnabled ? QStringLiteral("enabled") : QStringLiteral("disabled"))
@@ -4081,7 +4086,8 @@ void MainWindow::showEqualizerDialog() {
     QDialog dialog(this);
     dialog.setWindowTitle(QStringLiteral("10-Band Sound Equalizer"));
     dialog.setModal(true);
-    dialog.resize(720, 430);
+    dialog.setWindowFlags(dialog.windowFlags() | Qt::Window);
+    dialog.resize(720, 560); // 30% taller than the previous 430 px layout.
 
     auto* layout = new QVBoxLayout(&dialog);
     auto* enableRow = new QHBoxLayout();
@@ -4117,6 +4123,7 @@ void MainWindow::showEqualizerDialog() {
     std::array<QSlider*, 10> sliders{};
     std::array<QLabel*, 10> gainValues{};
     bool applyingPreset = false;
+    bool updatingMasterGains = false;
 
     auto syncGains = [this, &sliders] {
         const int offsetDb = qRound(m_equalizerOffsetPercent / 10.0);
@@ -4134,7 +4141,8 @@ void MainWindow::showEqualizerDialog() {
         m_equalizerMasterBaseGains = m_equalizerGains;
         m_equalizerMasterBaseInitialized = true;
     }
-    auto updateMasterGains = [this, &sliders, &gainValues, preset] {
+    auto updateMasterGains = [this, &sliders, &gainValues, preset, &updatingMasterGains] {
+        updatingMasterGains = true;
         preset->setCurrentIndex(0);
         const int offsetDb = qRound(m_equalizerOffsetPercent / 10.0);
         for (int i = 0; i < 10; ++i) {
@@ -4145,6 +4153,10 @@ void MainWindow::showEqualizerDialog() {
             gainValues[static_cast<size_t>(i)]->setText(QStringLiteral("%1 dB").arg(adjusted));
             m_equalizerGains[static_cast<size_t>(i)] = adjusted;
         }
+        updatingMasterGains = false;
+        // Apply while the master slider is moving, not only after the dialog
+        // closes or another control happens to trigger an update.
+        if (m_equalizerEnabled) applyEqualizer();
     };
 
     // Keep both master sliders together, with their reset control directly below.
@@ -4232,13 +4244,16 @@ void MainWindow::showEqualizerDialog() {
         sliders[static_cast<size_t>(i)] = slider;
         gainValues[static_cast<size_t>(i)] = value;
 
-        connect(slider, &QSlider::valueChanged, &dialog, [value, preset, &applyingPreset](int gain) {
+        connect(slider, &QSlider::valueChanged, &dialog,
+                [this, value, preset, &applyingPreset, &updatingMasterGains, &syncGains](int gain) {
             value->setText(QStringLiteral("%1 dB").arg(gain));
-            if (!applyingPreset) preset->setCurrentIndex(0);
-        });
-        connect(slider, &QSlider::sliderReleased, &dialog, [this, &syncGains] {
-            syncGains();
-            if (m_equalizerEnabled) applyEqualizer();
+            if (!applyingPreset && !updatingMasterGains) {
+                preset->setCurrentIndex(0);
+                // A band edit becomes the new base curve, so subsequent Curve
+                // and Offset changes build on the edited values.
+                syncGains();
+                if (m_equalizerEnabled) applyEqualizer();
+            }
         });
     }
     layout->addLayout(slidersLayout);
@@ -4298,14 +4313,21 @@ void MainWindow::showEqualizerDialog() {
     layout->addWidget(stereoLabel);
     auto* stereoSlider = new QSlider(Qt::Horizontal, &dialog);
     stereoSlider->setRange(0, 300);
-    stereoSlider->setSingleStep(1);
-    stereoSlider->setPageStep(10);
+    stereoSlider->setSingleStep(5);
+    stereoSlider->setPageStep(25);
+    stereoSlider->setTickInterval(5);
     stereoSlider->setValue(m_stereoSeparationPercent);
     stereoSlider->setToolTip(QStringLiteral(
         "Adjust stereo width. 0% folds to mono, 100% preserves the original stereo image, "
         "and values above 100% widen the left/right difference."));
     layout->addWidget(stereoSlider);
-    connect(stereoSlider, &QSlider::valueChanged, &dialog, [this, stereoLabel](int value) {
+    connect(stereoSlider, &QSlider::valueChanged, &dialog, [this, stereoSlider, stereoLabel](int value) {
+        const int snappedValue = std::clamp(static_cast<int>(std::lround(value / 5.0)) * 5, 0, 300);
+        if (snappedValue != value) {
+            const QSignalBlocker blocker(stereoSlider);
+            stereoSlider->setValue(snappedValue);
+        }
+        value = snappedValue;
         m_stereoSeparationPercent = value;
         stereoLabel->setText(
             QStringLiteral("Stereo Separation — %1%  (0% Mono  •  100% Original  •  300% Extra Wide)")
