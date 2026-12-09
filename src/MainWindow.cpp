@@ -4128,6 +4128,11 @@ void MainWindow::showEqualizerDialog() {
         }
     };
 
+    // Keep both master sliders together, with their reset control directly below.
+    auto* masterControlsLayout = new QVBoxLayout();
+    auto* masterControlsRow = new QHBoxLayout();
+    masterControlsLayout->addLayout(masterControlsRow);
+
     // Additive master control: 10% equals a 1 dB offset on every band.
     auto* offsetColumn = new QVBoxLayout();
     offsetColumn->setContentsMargins(0, 0, 6, 0);
@@ -4147,7 +4152,7 @@ void MainWindow::showEqualizerDialog() {
     offsetColumn->addWidget(offsetValue);
     offsetColumn->addWidget(offsetSlider, 1, Qt::AlignHCenter);
     offsetColumn->addWidget(offsetName);
-    slidersLayout->addLayout(offsetColumn);
+    masterControlsRow->addLayout(offsetColumn);
 
     // Curve control scales the saved base curve proportionally.
     auto* masterColumn = new QVBoxLayout();
@@ -4168,7 +4173,7 @@ void MainWindow::showEqualizerDialog() {
     masterColumn->addWidget(masterValue);
     masterColumn->addWidget(masterSlider, 1, Qt::AlignHCenter);
     masterColumn->addWidget(masterName);
-    slidersLayout->addLayout(masterColumn);
+    masterControlsRow->addLayout(masterColumn);
 
     connect(offsetSlider, &QSlider::valueChanged, &dialog,
             [this, offsetValue, &updateMasterGains](int value) {
@@ -4194,7 +4199,7 @@ void MainWindow::showEqualizerDialog() {
         updateMasterGains();
         if (m_equalizerEnabled) applyEqualizer();
     });
-    slidersLayout->addWidget(resetMastersButton);
+    masterControlsLayout->addWidget(resetMastersButton);\n    slidersLayout->addLayout(masterControlsLayout);
 
     for (int i = 0; i < 10; ++i) {
             const int adjusted = std::clamp(offsetBaseGains[static_cast<size_t>(i)] + delta, -12, 12);
