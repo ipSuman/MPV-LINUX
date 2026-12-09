@@ -4029,8 +4029,8 @@ void MainWindow::applyEqualizer() {
     QStringList filters;
 
     if (m_equalizerEnabled) {
-        const std::array<int, 5> frequencies{{60, 250, 1000, 4000, 12000}};
-        for (int i = 0; i < 5; ++i) {
+        const std::array<int, 10> frequencies{{31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000}};
+        for (int i = 0; i < 10; ++i) {
             filters << QStringLiteral("equalizer=f=%1:t=o:w=1:g=%2")
                 .arg(frequencies[static_cast<size_t>(i)])
                 .arg(m_equalizerGains[static_cast<size_t>(i)]);
@@ -4068,83 +4068,104 @@ void MainWindow::showEqualizerDialog() {
     if (!m_mpv) return;
 
     QDialog dialog(this);
-    dialog.setWindowTitle(QStringLiteral("5-Band Sound Equalizer"));
+    dialog.setWindowTitle(QStringLiteral("10-Band Sound Equalizer"));
     dialog.setModal(true);
-    dialog.resize(440, 390);
+    dialog.resize(720, 430);
 
     auto* layout = new QVBoxLayout(&dialog);
     auto* enable = new QCheckBox(QStringLiteral("Enable Equalizer"), &dialog);
     enable->setChecked(m_equalizerEnabled);
     layout->addWidget(enable);
 
-    const std::array<QString, 5> labels{{
-        QStringLiteral("60 Hz"),
-        QStringLiteral("250 Hz"),
-        QStringLiteral("1 kHz"),
-        QStringLiteral("4 kHz"),
-        QStringLiteral("12 kHz")
+    auto* presetRow = new QHBoxLayout();
+    presetRow->addWidget(new QLabel(QStringLiteral("Preset:"), &dialog));
+    auto* preset = new QComboBox(&dialog);
+    preset->addItem(QStringLiteral("Custom"), QStringLiteral("custom"));
+    preset->addItem(QStringLiteral("Separation Boost"), QStringLiteral("separation"));
+    preset->addItem(QStringLiteral("Bass and Treble"), QStringLiteral("bass-treble"));
+    presetRow->addWidget(preset, 1);
+    layout->addLayout(presetRow);
+
+    const std::array<QString, 10> labels{{
+        QStringLiteral("31 Hz"), QStringLiteral("62 Hz"), QStringLiteral("125 Hz"),
+        QStringLiteral("250 Hz"), QStringLiteral("500 Hz"), QStringLiteral("1 kHz"),
+        QStringLiteral("2 kHz"), QStringLiteral("4 kHz"), QStringLiteral("8 kHz"),
+        QStringLiteral("16 kHz")
     }};
-
     auto* slidersLayout = new QHBoxLayout();
-    slidersLayout->setContentsMargins(8, 4, 8, 4);
-    slidersLayout->setSpacing(10);
-    std::array<QSlider*, 5> sliders{{nullptr, nullptr, nullptr, nullptr, nullptr}};
+    slidersLayout->setContentsMargins(4, 4, 4, 4);
+    slidersLayout->setSpacing(5);
+    std::array<QSlider*, 10> sliders{};
 
-    for (int i = 0; i < 5; ++i) {
+    auto syncGains = [this, &sliders] {
+        for (int i = 0; i < 10; ++i)
+            m_equalizerGains[static_cast<size_t>(i)] = sliders[static_cast<size_t>(i)]->value();
+    };
+
+    for (int i = 0; i < 10; ++i) {
         auto* column = new QVBoxLayout();
-        column->setContentsMargins(2, 0, 2, 0);
-        column->setSpacing(8);
-
-        auto* value = new QLabel(QStringLiteral("%1 dB")
-            .arg(m_equalizerGains[static_cast<size_t>(i)]), &dialog);
+        column->setContentsMargins(0, 0, 0, 0);
+        column->setSpacing(6);
+        auto* value = new QLabel(QStringLiteral("%1 dB").arg(m_equalizerGains[static_cast<size_t>(i)]), &dialog);
         value->setAlignment(Qt::AlignHCenter | Qt::AlignVCenter);
-        value->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
-
         auto* slider = new QSlider(Qt::Vertical, &dialog);
         slider->setRange(-12, 12);
         slider->setSingleStep(1);
         slider->setPageStep(3);
         slider->setValue(m_equalizerGains[static_cast<size_t>(i)]);
         slider->setToolTip(labels[static_cast<size_t>(i)]);
-        // Keep the narrow vertical control centered in its band column.
-        // Without an explicit horizontal alignment, some platform styles
-        // position the groove toward the left edge of the expanded column.
-        slider->setFixedWidth(32);
+        slider->setFixedWidth(28);
         slider->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Expanding);
-
         column->addWidget(value);
         column->addWidget(slider, 1, Qt::AlignHCenter);
         auto* name = new QLabel(labels[static_cast<size_t>(i)], &dialog);
         name->setAlignment(Qt::AlignHCenter | Qt::AlignVCenter);
-        name->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
         column->addWidget(name);
         slidersLayout->addLayout(column, 1);
         sliders[static_cast<size_t>(i)] = slider;
 
-        connect(slider, &QSlider::valueChanged, &dialog, [value](int gain) {
+        connect(slider, &QSlider::valueChanged, &dialog, [value, preset](int gain) {
             value->setText(QStringLiteral("%1 dB").arg(gain));
+            preset->setCurrentIndex(0);
         });
-        connect(slider, &QSlider::sliderReleased, &dialog, [this, &sliders] {
-            for (int band = 0; band < 5; ++band)
-                m_equalizerGains[static_cast<size_t>(band)] =
-                    sliders[static_cast<size_t>(band)]->value();
+        connect(slider, &QSlider::sliderReleased, &dialog, [this, &syncGains] {
+            syncGains();
             if (m_equalizerEnabled) applyEqualizer();
         });
     }
-
     layout->addLayout(slidersLayout);
+
+    connect(preset, qOverload<int>(&QComboBox::currentIndexChanged), &dialog,
+            [this, preset, &sliders, enable](int) {
+        const QString id = preset->currentData().toString();
+        std::array<int, 10> gains{};
+        if (id == QStringLiteral("separation")) {
+            gains = {{-1, -1, -1, -1, 0, 1, 2, 2, 1, 0}};
+        } else if (id == QStringLiteral("bass-treble")) {
+            gains = {{4, 4, 3, 1, 0, -1, 0, 2, 3, 4}};
+        } else {
+            return;
+        }
+        for (int i = 0; i < 10; ++i) {
+            m_equalizerGains[static_cast<size_t>(i)] = gains[static_cast<size_t>(i)];
+            sliders[static_cast<size_t>(i)]->setValue(gains[static_cast<size_t>(i)]);
+        }
+        if (!m_equalizerEnabled) {
+            m_equalizerEnabled = true;
+            enable->setChecked(true);
+        } else {
+            applyEqualizer();
+        }
+    });
 
     auto* powerLabel = new QLabel(QStringLiteral("Power Bar — Volume Boost"), &dialog);
     powerLabel->setStyleSheet(QStringLiteral("font-weight:600; margin-top:8px;"));
     layout->addWidget(powerLabel);
-
     auto* powerEnable = new QCheckBox(QStringLiteral("Enable Power Bar"), &dialog);
     powerEnable->setChecked(m_powerBarEnabled);
     layout->addWidget(powerEnable);
-
     auto* powerValue = new QLabel(QStringLiteral("%1%").arg(m_powerBarPercent, 0, 'f', 0), &dialog);
     powerValue->setAlignment(Qt::AlignCenter);
-
     auto* powerSlider = new QSlider(Qt::Horizontal, &dialog);
     powerSlider->setRange(100, 300);
     powerSlider->setSingleStep(5);
@@ -4154,27 +4175,22 @@ void MainWindow::showEqualizerDialog() {
     powerSlider->setToolTip(QStringLiteral("Volume boost: 100% to 300%"));
     layout->addWidget(powerValue);
     layout->addWidget(powerSlider);
-
     connect(powerSlider, &QSlider::valueChanged, &dialog, [this, powerValue](int value) {
         m_powerBarPercent = std::clamp(static_cast<double>(value), 100.0, 300.0);
         powerValue->setText(QStringLiteral("%1%").arg(value));
         if (m_powerBarEnabled) applyEqualizer();
     });
-
     connect(powerEnable, &QCheckBox::toggled, &dialog, [this, &dialog, powerEnable, powerSlider](bool enabled) {
         if (enabled) {
             const auto answer = QMessageBox::warning(
-                &dialog,
-                QStringLiteral("Enable Power Bar?"),
+                &dialog, QStringLiteral("Enable Power Bar?"),
                 QStringLiteral("Boosting the volume above 100% can cause clipping and sound distortion, especially with loud audio. Continue?"),
-                QMessageBox::Yes | QMessageBox::No,
-                QMessageBox::No);
+                QMessageBox::Yes | QMessageBox::No, QMessageBox::No);
             if (answer != QMessageBox::Yes) {
                 powerEnable->setChecked(false);
                 return;
             }
         }
-
         m_powerBarEnabled = enabled;
         powerSlider->setEnabled(enabled);
         applyEqualizer();
@@ -4182,13 +4198,11 @@ void MainWindow::showEqualizerDialog() {
 
     auto* buttons = new QDialogButtonBox(QDialogButtonBox::Close, &dialog);
     layout->addWidget(buttons);
-
     connect(enable, &QCheckBox::toggled, &dialog, [this](bool enabled) {
         m_equalizerEnabled = enabled;
         applyEqualizer();
     });
     connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
-
     dialog.exec();
 }
 
