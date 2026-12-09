@@ -4039,10 +4039,19 @@ void MainWindow::applyEqualizer() {
     }
 
     if (m_stereoSeparationPercent != 100) {
+        // Centre the low end before widening: convert L/R to Mid/Side, apply
+        // a 4th-order (24 dB/oct) high-pass only to Side, then reconstruct L/R.
+        // This makes bass below roughly 120 Hz effectively mono while keeping
+        // the original centre signal and the upper stereo image intact.
+        // FFmpeg's channel selector FR addresses the second channel (Side)
+        // after the L/R -> M/S conversion.
+        filters << QStringLiteral("stereotools=mode=lr>ms");
+        filters << QStringLiteral("highpass=f=120:p=2:channels=FR");
+        filters << QStringLiteral("highpass=f=120:p=2:channels=FR");
+        filters << QStringLiteral("stereotools=mode=ms>lr");
+
         // FFmpeg extrastereo scales the L-R (Side) component around the
         // unchanged L+R (Mid) component: 0 = mono, 1 = original, 3 = 3x Side.
-        // Keep the mapping literal so the percentage shown always matches
-        // the actual width multiplier.
         const double multiplier = m_stereoSeparationPercent / 100.0;
         filters << QStringLiteral("extrastereo=m=%1").arg(multiplier, 0, 'f', 3);
     }
@@ -4060,7 +4069,7 @@ void MainWindow::applyEqualizer() {
 
     if (m_runtimeLogger) {
         m_runtimeLogger->append(
-            QStringLiteral("EQUALIZER: %1 gains=%2; STEREO SEPARATION: %3%; POWER BAR: %4 at %5%")
+            QStringLiteral("EQUALIZER: %1 gains=%2; STEREO SEPARATION: %3% (bass centred below 120 Hz when adjusted); POWER BAR: %4 at %5%")
                 .arg(m_equalizerEnabled ? QStringLiteral("enabled") : QStringLiteral("disabled"))
                 .arg(QStringList{
                     QString::number(m_equalizerGains[0]),
