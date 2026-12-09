@@ -4096,6 +4096,7 @@ void MainWindow::showEqualizerDialog() {
     slidersLayout->setContentsMargins(4, 4, 4, 4);
     slidersLayout->setSpacing(5);
     std::array<QSlider*, 10> sliders{};
+    bool applyingPreset = false;
 
     auto syncGains = [this, &sliders] {
         for (int i = 0; i < 10; ++i)
@@ -4124,9 +4125,9 @@ void MainWindow::showEqualizerDialog() {
         slidersLayout->addLayout(column, 1);
         sliders[static_cast<size_t>(i)] = slider;
 
-        connect(slider, &QSlider::valueChanged, &dialog, [value, preset](int gain) {
+        connect(slider, &QSlider::valueChanged, &dialog, [value, preset, &applyingPreset](int gain) {
             value->setText(QStringLiteral("%1 dB").arg(gain));
-            preset->setCurrentIndex(0);
+            if (!applyingPreset) preset->setCurrentIndex(0);
         });
         connect(slider, &QSlider::sliderReleased, &dialog, [this, &syncGains] {
             syncGains();
@@ -4146,10 +4147,12 @@ void MainWindow::showEqualizerDialog() {
         } else {
             return;
         }
+        applyingPreset = true;
         for (int i = 0; i < 10; ++i) {
             m_equalizerGains[static_cast<size_t>(i)] = gains[static_cast<size_t>(i)];
             sliders[static_cast<size_t>(i)]->setValue(gains[static_cast<size_t>(i)]);
         }
+        applyingPreset = false;
         if (!m_equalizerEnabled) {
             m_equalizerEnabled = true;
             enable->setChecked(true);
