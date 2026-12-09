@@ -276,7 +276,12 @@ private:
     bool m_verboseLogging = false;
     bool m_cutWithZoom = false;
     bool m_equalizerEnabled = false;
-    std::array<int, 5> m_equalizerGains{{0, 0, 0, 0, 0}};
+    std::array<int, 10> m_equalizerGains{{0, 0, 0, 0, 0, 0, 0, 0, 0, 0}};
+    std::array<int, 10> m_equalizerMasterBaseGains{{0, 0, 0, 0, 0, 0, 0, 0, 0, 0}};
+    int m_equalizerCurvePercent = 100;
+    int m_equalizerOffsetPercent = 0;
+    bool m_equalizerMasterBaseInitialized = false;
+    int m_stereoSeparationPercent = 100;
     bool m_powerBarEnabled = false;
     double m_powerBarPercent = 100.0;
     bool m_promptResumeNextLoad = false;

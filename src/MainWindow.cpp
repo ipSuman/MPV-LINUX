@@ -59,6 +59,7 @@
 #include <QSettings>
 #include <QScreen>
 #include <QScrollArea>
+#include <QSignalBlocker>
 #include <QSizePolicy>
 #include <QShortcut>
 #include <QSlider>
@@ -101,6 +102,9 @@
 
 
 namespace {
+constexpr uint64_t kEqualizerRemoveCommandId = 0x5245584551000001ULL;
+constexpr uint64_t kEqualizerAddCommandId = 0x5245584551000002ULL;
+
 const QStringList kMediaExtensions = {
     QStringLiteral("mp4"), QStringLiteral("mkv"), QStringLiteral("webm"),
     QStringLiteral("avi"), QStringLiteral("mov"), QStringLiteral("m4v"),
@@ -2631,9 +2635,11 @@ bool MainWindow::initializeMpv() {
     m_runtimeLogger->append(QStringLiteral("initializeMpv: mpv_initialize succeeded"));
     // Normal playback keeps mpv informational logging disabled because it can be
     // high-frequency. Verbose logging is an explicit opt-in from Controls.
-    const int logResult = mpv_request_log_messages(m_mpv, m_verboseLogging ? "info" : "no");
+    // Keep warnings/errors enabled during ordinary playback so rejected audio
+    // filters are visible in diagnostics; verbose mode additionally enables info.
+    const int logResult = mpv_request_log_messages(m_mpv, m_verboseLogging ? "info" : "warn");
     m_runtimeLogger->append(QStringLiteral("initializeMpv: mpv log level=%1, result=%2")
-        .arg(m_verboseLogging ? QStringLiteral("info") : QStringLiteral("disabled"))
+        .arg(m_verboseLogging ? QStringLiteral("info") : QStringLiteral("warn"))
         .arg(logResult));
     setPropertyDouble("saturation", m_saturation);
     setPropertyDouble("brightness", m_brightness);
@@ -4019,9 +4025,13 @@ void MainWindow::applyEqualizer() {
     if (!m_mpv) return;
 
     const char* removeArgs[] = {"change-list", "af", "remove", "@rex-equalizer", nullptr};
-    mpv_command_async(m_mpv, 0, removeArgs);
+    const int removeResult = mpv_command_async(m_mpv, kEqualizerRemoveCommandId, removeArgs);
+    if (removeResult < 0 && m_runtimeLogger) {
+        m_runtimeLogger->append(QStringLiteral("EQUALIZER: could not queue old-filter removal: %1")
+            .arg(QString::fromUtf8(mpv_error_string(removeResult))));
+    }
 
-    if (!m_equalizerEnabled && !m_powerBarEnabled) {
+    if (!m_equalizerEnabled && !m_powerBarEnabled && m_stereoSeparationPercent == 100) {
         if (m_runtimeLogger) m_runtimeLogger->append(QStringLiteral("EQUALIZER: disabled; power bar disabled"));
         return;
     }
@@ -4029,12 +4039,30 @@ void MainWindow::applyEqualizer() {
     QStringList filters;
 
     if (m_equalizerEnabled) {
-        const std::array<int, 5> frequencies{{60, 250, 1000, 4000, 12000}};
-        for (int i = 0; i < 5; ++i) {
+        const std::array<int, 10> frequencies{{31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000}};
+        for (int i = 0; i < 10; ++i) {
             filters << QStringLiteral("equalizer=f=%1:t=o:w=1:g=%2")
                 .arg(frequencies[static_cast<size_t>(i)])
                 .arg(m_equalizerGains[static_cast<size_t>(i)]);
         }
+    }
+
+    if (m_stereoSeparationPercent != 100) {
+        // Centre the low end before widening: convert L/R to Mid/Side, apply
+        // a 4th-order (24 dB/oct) high-pass only to Side, then reconstruct L/R.
+        // This makes bass below roughly 120 Hz effectively mono while keeping
+        // the original centre signal and the upper stereo image intact.
+        // FFmpeg's channel selector FR addresses the second channel (Side)
+        // after the L/R -> M/S conversion.
+        filters << QStringLiteral("stereotools=mode=lr>ms");
+        filters << QStringLiteral("highpass=f=120:p=2:channels=FR");
+        filters << QStringLiteral("highpass=f=120:p=2:channels=FR");
+        filters << QStringLiteral("stereotools=mode=ms>lr");
+
+        // FFmpeg extrastereo scales the L-R (Side) component around the
+        // unchanged L+R (Mid) component: 0 = mono, 1 = original, 3 = 3x Side.
+        const double multiplier = m_stereoSeparationPercent / 100.0;
+        filters << QStringLiteral("extrastereo=m=%1").arg(multiplier, 0, 'f', 3);
     }
 
     if (m_powerBarEnabled) {
@@ -4046,19 +4074,32 @@ void MainWindow::applyEqualizer() {
         .arg(filters.join(QLatin1Char(',')));
     const QByteArray encoded = filter.toUtf8();
     const char* addArgs[] = {"change-list", "af", "append", encoded.constData(), nullptr};
-    mpv_command_async(m_mpv, 0, addArgs);
+    const int addResult = mpv_command_async(m_mpv, kEqualizerAddCommandId, addArgs);
+    if (m_runtimeLogger) {
+        m_runtimeLogger->append(QStringLiteral("EQUALIZER: submitting audio filter chain: %1").arg(filter));
+        if (addResult < 0) {
+            m_runtimeLogger->append(QStringLiteral("EQUALIZER: could not queue filter chain: %1")
+                .arg(QString::fromUtf8(mpv_error_string(addResult))));
+        }
+    }
 
     if (m_runtimeLogger) {
         m_runtimeLogger->append(
-            QStringLiteral("EQUALIZER: %1 gains=%2; POWER BAR: %3 at %4%")
+            QStringLiteral("EQUALIZER: %1 gains=%2; STEREO SEPARATION: %3% (bass centred below 120 Hz when adjusted); POWER BAR: %4 at %5%")
                 .arg(m_equalizerEnabled ? QStringLiteral("enabled") : QStringLiteral("disabled"))
                 .arg(QStringList{
                     QString::number(m_equalizerGains[0]),
                     QString::number(m_equalizerGains[1]),
                     QString::number(m_equalizerGains[2]),
                     QString::number(m_equalizerGains[3]),
-                    QString::number(m_equalizerGains[4])
+                    QString::number(m_equalizerGains[4]),
+                    QString::number(m_equalizerGains[5]),
+                    QString::number(m_equalizerGains[6]),
+                    QString::number(m_equalizerGains[7]),
+                    QString::number(m_equalizerGains[8]),
+                    QString::number(m_equalizerGains[9])
                 }.join(QStringLiteral(",")))
+                .arg(m_stereoSeparationPercent)
                 .arg(m_powerBarEnabled ? QStringLiteral("enabled") : QStringLiteral("disabled"))
                 .arg(m_powerBarPercent, 0, 'f', 0));
     }
@@ -4067,84 +4108,223 @@ void MainWindow::applyEqualizer() {
 void MainWindow::showEqualizerDialog() {
     if (!m_mpv) return;
 
-    QDialog dialog(this);
-    dialog.setWindowTitle(QStringLiteral("5-Band Sound Equalizer"));
+    // Make this a genuinely independent top-level window. A transient child
+    // dialog can be grouped/moved with the player by some Wayland compositors.
+    QDialog dialog(nullptr, Qt::Window);
+    dialog.setWindowTitle(QStringLiteral("10-Band Sound Equalizer"));
     dialog.setModal(true);
-    dialog.resize(440, 390);
+    dialog.resize(720, 560); // 30% taller than the previous 430 px layout.
 
     auto* layout = new QVBoxLayout(&dialog);
+    auto* enableRow = new QHBoxLayout();
     auto* enable = new QCheckBox(QStringLiteral("Enable Equalizer"), &dialog);
     enable->setChecked(m_equalizerEnabled);
-    layout->addWidget(enable);
+    enableRow->addWidget(enable);
+    auto* resetCurveButton = new QPushButton(QStringLiteral("Reset Curve"), &dialog);
+    auto* resetOffsetButton = new QPushButton(QStringLiteral("Reset Offset"), &dialog);
+    auto* resetStereoButton = new QPushButton(QStringLiteral("Reset Stereo Separation"), &dialog);
+    enableRow->addWidget(resetCurveButton);
+    enableRow->addWidget(resetOffsetButton);
+    enableRow->addWidget(resetStereoButton);
+    layout->addLayout(enableRow);
 
-    const std::array<QString, 5> labels{{
-        QStringLiteral("60 Hz"),
-        QStringLiteral("250 Hz"),
-        QStringLiteral("1 kHz"),
-        QStringLiteral("4 kHz"),
-        QStringLiteral("12 kHz")
+    auto* presetRow = new QHBoxLayout();
+    presetRow->addWidget(new QLabel(QStringLiteral("Preset:"), &dialog));
+    auto* preset = new QComboBox(&dialog);
+    preset->addItem(QStringLiteral("Custom"), QStringLiteral("custom"));
+    preset->addItem(QStringLiteral("Separation Boost"), QStringLiteral("separation"));
+    preset->addItem(QStringLiteral("Bass and Treble"), QStringLiteral("bass-treble"));
+    presetRow->addWidget(preset, 1);
+    layout->addLayout(presetRow);
+
+    const std::array<QString, 10> labels{{
+        QStringLiteral("31 Hz"), QStringLiteral("62 Hz"), QStringLiteral("125 Hz"),
+        QStringLiteral("250 Hz"), QStringLiteral("500 Hz"), QStringLiteral("1 kHz"),
+        QStringLiteral("2 kHz"), QStringLiteral("4 kHz"), QStringLiteral("8 kHz"),
+        QStringLiteral("16 kHz")
     }};
-
     auto* slidersLayout = new QHBoxLayout();
-    slidersLayout->setContentsMargins(8, 4, 8, 4);
-    slidersLayout->setSpacing(10);
-    std::array<QSlider*, 5> sliders{{nullptr, nullptr, nullptr, nullptr, nullptr}};
+    slidersLayout->setContentsMargins(4, 4, 4, 4);
+    slidersLayout->setSpacing(5);
+    std::array<QSlider*, 10> sliders{};
+    std::array<QLabel*, 10> gainValues{};
+    bool applyingPreset = false;
+    bool updatingMasterGains = false;
 
-    for (int i = 0; i < 5; ++i) {
+    auto syncGains = [this, &sliders] {
+        const int offsetDb = qRound(m_equalizerOffsetPercent / 10.0);
+        for (int i = 0; i < 10; ++i) {
+            const int actual = sliders[static_cast<size_t>(i)]->value();
+            m_equalizerGains[static_cast<size_t>(i)] = actual;
+            const double curve = m_equalizerCurvePercent / 100.0;
+            const int base = curve > 0.001
+                ? static_cast<int>(std::lround((actual - offsetDb) / curve))
+                : actual - offsetDb;
+            m_equalizerMasterBaseGains[static_cast<size_t>(i)] = std::clamp(base, -12, 12);
+        }
+        m_equalizerMasterBaseInitialized = true;
+    };
+
+    if (!m_equalizerMasterBaseInitialized) {
+        m_equalizerMasterBaseGains = m_equalizerGains;
+        m_equalizerMasterBaseInitialized = true;
+    }
+    auto updateMasterGains = [this, &sliders, &gainValues, preset, &updatingMasterGains] {
+        updatingMasterGains = true;
+        preset->setCurrentIndex(0);
+        const int offsetDb = qRound(m_equalizerOffsetPercent / 10.0);
+        for (int i = 0; i < 10; ++i) {
+            const int scaled = static_cast<int>(std::lround(
+                m_equalizerMasterBaseGains[static_cast<size_t>(i)] * m_equalizerCurvePercent / 100.0));
+            const int adjusted = std::clamp(scaled + offsetDb, -12, 12);
+            sliders[static_cast<size_t>(i)]->setValue(adjusted);
+            gainValues[static_cast<size_t>(i)]->setText(QStringLiteral("%1 dB").arg(adjusted));
+            m_equalizerGains[static_cast<size_t>(i)] = adjusted;
+        }
+        updatingMasterGains = false;
+        // Apply while the master slider is moving, not only after the dialog
+        // closes or another control happens to trigger an update.
+        if (m_equalizerEnabled) applyEqualizer();
+    };
+
+    // Keep both master sliders together, with their reset control directly below.
+    auto* masterControlsLayout = new QVBoxLayout();
+    auto* masterControlsRow = new QHBoxLayout();
+    masterControlsLayout->addLayout(masterControlsRow);
+
+    // Additive master control: 10% equals a 1 dB offset on every band.
+    auto* offsetColumn = new QVBoxLayout();
+    offsetColumn->setContentsMargins(0, 0, 6, 0);
+    offsetColumn->setSpacing(6);
+    auto* offsetValue = new QLabel(QStringLiteral("%1%").arg(m_equalizerOffsetPercent), &dialog);
+    offsetValue->setAlignment(Qt::AlignHCenter | Qt::AlignVCenter);
+    auto* offsetSlider = new QSlider(Qt::Vertical, &dialog);
+    offsetSlider->setRange(-120, 120);
+    offsetSlider->setSingleStep(10);
+    offsetSlider->setPageStep(20);
+    offsetSlider->setValue(m_equalizerOffsetPercent);
+    offsetSlider->setToolTip(QStringLiteral("Add/subtract the same gain on every band: 10% = 1 dB"));
+    offsetSlider->setFixedWidth(30);
+    offsetSlider->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Expanding);
+    auto* offsetName = new QLabel(QStringLiteral("Offset"), &dialog);
+    offsetName->setAlignment(Qt::AlignHCenter | Qt::AlignVCenter);
+    offsetColumn->addWidget(offsetValue);
+    offsetColumn->addWidget(offsetSlider, 1, Qt::AlignHCenter);
+    offsetColumn->addWidget(offsetName);
+    masterControlsRow->addLayout(offsetColumn);
+
+    // Curve control scales the saved base curve proportionally.
+    auto* masterColumn = new QVBoxLayout();
+    masterColumn->setContentsMargins(0, 0, 6, 0);
+    masterColumn->setSpacing(6);
+    auto* masterValue = new QLabel(QStringLiteral("%1%").arg(m_equalizerCurvePercent), &dialog);
+    masterValue->setAlignment(Qt::AlignHCenter | Qt::AlignVCenter);
+    auto* masterSlider = new QSlider(Qt::Vertical, &dialog);
+    masterSlider->setRange(0, 200);
+    masterSlider->setSingleStep(5);
+    masterSlider->setPageStep(20);
+    masterSlider->setValue(m_equalizerCurvePercent);
+    masterSlider->setToolTip(QStringLiteral("Scale all EQ bands proportionally: 0% to 200%"));
+    masterSlider->setFixedWidth(30);
+    masterSlider->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Expanding);
+    auto* masterName = new QLabel(QStringLiteral("Curve"), &dialog);
+    masterName->setAlignment(Qt::AlignHCenter | Qt::AlignVCenter);
+    masterColumn->addWidget(masterValue);
+    masterColumn->addWidget(masterSlider, 1, Qt::AlignHCenter);
+    masterColumn->addWidget(masterName);
+    masterControlsRow->addLayout(masterColumn);
+
+    connect(offsetSlider, &QSlider::valueChanged, &dialog,
+            [this, offsetValue, &updateMasterGains](int value) {
+        m_equalizerOffsetPercent = value;
+        offsetValue->setText(QStringLiteral("%1%").arg(value > 0 ? QStringLiteral("+%1").arg(value) : QString::number(value)));
+        updateMasterGains();
+    });
+    connect(masterSlider, &QSlider::valueChanged, &dialog,
+            [this, masterValue, &updateMasterGains](int value) {
+        m_equalizerCurvePercent = value;
+        masterValue->setText(QStringLiteral("%1%").arg(value));
+        updateMasterGains();
+    });
+
+    slidersLayout->addLayout(masterControlsLayout);
+
+    for (int i = 0; i < 10; ++i) {
         auto* column = new QVBoxLayout();
-        column->setContentsMargins(2, 0, 2, 0);
-        column->setSpacing(8);
-
-        auto* value = new QLabel(QStringLiteral("%1 dB")
-            .arg(m_equalizerGains[static_cast<size_t>(i)]), &dialog);
+        column->setContentsMargins(0, 0, 0, 0);
+        column->setSpacing(6);
+        auto* value = new QLabel(QStringLiteral("%1 dB").arg(m_equalizerGains[static_cast<size_t>(i)]), &dialog);
         value->setAlignment(Qt::AlignHCenter | Qt::AlignVCenter);
-        value->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
-
         auto* slider = new QSlider(Qt::Vertical, &dialog);
         slider->setRange(-12, 12);
         slider->setSingleStep(1);
         slider->setPageStep(3);
         slider->setValue(m_equalizerGains[static_cast<size_t>(i)]);
         slider->setToolTip(labels[static_cast<size_t>(i)]);
-        // Keep the narrow vertical control centered in its band column.
-        // Without an explicit horizontal alignment, some platform styles
-        // position the groove toward the left edge of the expanded column.
-        slider->setFixedWidth(32);
+        slider->setFixedWidth(28);
         slider->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Expanding);
-
         column->addWidget(value);
         column->addWidget(slider, 1, Qt::AlignHCenter);
         auto* name = new QLabel(labels[static_cast<size_t>(i)], &dialog);
         name->setAlignment(Qt::AlignHCenter | Qt::AlignVCenter);
-        name->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
         column->addWidget(name);
         slidersLayout->addLayout(column, 1);
         sliders[static_cast<size_t>(i)] = slider;
+        gainValues[static_cast<size_t>(i)] = value;
 
-        connect(slider, &QSlider::valueChanged, &dialog, [value](int gain) {
+        connect(slider, &QSlider::valueChanged, &dialog,
+                [this, value, preset, &applyingPreset, &updatingMasterGains, &syncGains](int gain) {
             value->setText(QStringLiteral("%1 dB").arg(gain));
-        });
-        connect(slider, &QSlider::sliderReleased, &dialog, [this, &sliders] {
-            for (int band = 0; band < 5; ++band)
-                m_equalizerGains[static_cast<size_t>(band)] =
-                    sliders[static_cast<size_t>(band)]->value();
-            if (m_equalizerEnabled) applyEqualizer();
+            if (!applyingPreset && !updatingMasterGains) {
+                preset->setCurrentIndex(0);
+                // A band edit becomes the new base curve, so subsequent Curve
+                // and Offset changes build on the edited values.
+                syncGains();
+                if (m_equalizerEnabled) applyEqualizer();
+            }
         });
     }
-
     layout->addLayout(slidersLayout);
+
+    connect(preset, qOverload<int>(&QComboBox::currentIndexChanged), &dialog,
+            [this, preset, &sliders, enable, &applyingPreset, masterSlider, offsetSlider](int) {
+        const QString id = preset->currentData().toString();
+        std::array<int, 10> gains{};
+        if (id == QStringLiteral("separation")) {
+            gains = {{-1, -1, -1, -1, 0, 1, 2, 2, 1, 0}};
+        } else if (id == QStringLiteral("bass-treble")) {
+            gains = {{4, 4, 3, 1, 0, -1, 0, 2, 3, 4}};
+        } else {
+            return;
+        }
+        applyingPreset = true;
+        m_equalizerCurvePercent = 100;
+        m_equalizerOffsetPercent = 0;
+        m_equalizerMasterBaseGains = gains;
+        m_equalizerMasterBaseInitialized = true;
+        masterSlider->setValue(100);
+        offsetSlider->setValue(0);
+        for (int i = 0; i < 10; ++i) {
+            m_equalizerGains[static_cast<size_t>(i)] = gains[static_cast<size_t>(i)];
+            sliders[static_cast<size_t>(i)]->setValue(gains[static_cast<size_t>(i)]);
+        }
+        applyingPreset = false;
+        if (!m_equalizerEnabled) {
+            m_equalizerEnabled = true;
+            enable->setChecked(true);
+        } else {
+            applyEqualizer();
+        }
+    });
 
     auto* powerLabel = new QLabel(QStringLiteral("Power Bar — Volume Boost"), &dialog);
     powerLabel->setStyleSheet(QStringLiteral("font-weight:600; margin-top:8px;"));
     layout->addWidget(powerLabel);
-
     auto* powerEnable = new QCheckBox(QStringLiteral("Enable Power Bar"), &dialog);
     powerEnable->setChecked(m_powerBarEnabled);
     layout->addWidget(powerEnable);
-
     auto* powerValue = new QLabel(QStringLiteral("%1%").arg(m_powerBarPercent, 0, 'f', 0), &dialog);
     powerValue->setAlignment(Qt::AlignCenter);
-
     auto* powerSlider = new QSlider(Qt::Horizontal, &dialog);
     powerSlider->setRange(100, 300);
     powerSlider->setSingleStep(5);
@@ -4154,27 +4334,73 @@ void MainWindow::showEqualizerDialog() {
     powerSlider->setToolTip(QStringLiteral("Volume boost: 100% to 300%"));
     layout->addWidget(powerValue);
     layout->addWidget(powerSlider);
+    auto* stereoLabel = new QLabel(
+        QStringLiteral("Stereo Separation — %1%  (0% Mono  •  100% Original  •  300% Extra Wide)")
+            .arg(m_stereoSeparationPercent), &dialog);
+    stereoLabel->setAlignment(Qt::AlignCenter);
+    layout->addWidget(stereoLabel);
+    auto* stereoSlider = new QSlider(Qt::Horizontal, &dialog);
+    stereoSlider->setRange(0, 300);
+    stereoSlider->setSingleStep(5);
+    stereoSlider->setPageStep(25);
+    stereoSlider->setTickInterval(5);
+    stereoSlider->setValue(m_stereoSeparationPercent);
+    stereoSlider->setToolTip(QStringLiteral(
+        "Adjust stereo width. 0% folds to mono, 100% preserves the original stereo image, "
+        "and values above 100% widen the left/right difference."));
+    layout->addWidget(stereoSlider);
+    connect(stereoSlider, &QSlider::valueChanged, &dialog, [this, stereoSlider, stereoLabel](int value) {
+        const int snappedValue = std::clamp(static_cast<int>(std::lround(value / 5.0)) * 5, 0, 300);
+        if (snappedValue != value) {
+            const QSignalBlocker blocker(stereoSlider);
+            stereoSlider->setValue(snappedValue);
+        }
+        value = snappedValue;
+        m_stereoSeparationPercent = value;
+        stereoLabel->setText(
+            QStringLiteral("Stereo Separation — %1%  (0% Mono  •  100% Original  •  300% Extra Wide)")
+                .arg(value));
+        applyEqualizer();
+    });
 
+    connect(resetCurveButton, &QPushButton::clicked, &dialog,
+            [this, masterSlider, &updateMasterGains] {
+        m_equalizerCurvePercent = 100;
+        masterSlider->setValue(100);
+        updateMasterGains();
+        if (m_equalizerEnabled) applyEqualizer();
+    });
+    connect(resetOffsetButton, &QPushButton::clicked, &dialog,
+            [this, offsetSlider, &updateMasterGains] {
+        m_equalizerOffsetPercent = 0;
+        offsetSlider->setValue(0);
+        updateMasterGains();
+        if (m_equalizerEnabled) applyEqualizer();
+    });
+    connect(resetStereoButton, &QPushButton::clicked, &dialog,
+            [this, stereoSlider, stereoLabel] {
+        m_stereoSeparationPercent = 100;
+        stereoSlider->setValue(100);
+        stereoLabel->setText(
+            QStringLiteral("Stereo Separation — 100%  (0% Mono  •  100% Original  •  300% Extra Wide)"));
+        applyEqualizer();
+    });
     connect(powerSlider, &QSlider::valueChanged, &dialog, [this, powerValue](int value) {
         m_powerBarPercent = std::clamp(static_cast<double>(value), 100.0, 300.0);
         powerValue->setText(QStringLiteral("%1%").arg(value));
         if (m_powerBarEnabled) applyEqualizer();
     });
-
     connect(powerEnable, &QCheckBox::toggled, &dialog, [this, &dialog, powerEnable, powerSlider](bool enabled) {
         if (enabled) {
             const auto answer = QMessageBox::warning(
-                &dialog,
-                QStringLiteral("Enable Power Bar?"),
+                &dialog, QStringLiteral("Enable Power Bar?"),
                 QStringLiteral("Boosting the volume above 100% can cause clipping and sound distortion, especially with loud audio. Continue?"),
-                QMessageBox::Yes | QMessageBox::No,
-                QMessageBox::No);
+                QMessageBox::Yes | QMessageBox::No, QMessageBox::No);
             if (answer != QMessageBox::Yes) {
                 powerEnable->setChecked(false);
                 return;
             }
         }
-
         m_powerBarEnabled = enabled;
         powerSlider->setEnabled(enabled);
         applyEqualizer();
@@ -4182,13 +4408,11 @@ void MainWindow::showEqualizerDialog() {
 
     auto* buttons = new QDialogButtonBox(QDialogButtonBox::Close, &dialog);
     layout->addWidget(buttons);
-
     connect(enable, &QCheckBox::toggled, &dialog, [this](bool enabled) {
         m_equalizerEnabled = enabled;
         applyEqualizer();
     });
     connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
-
     dialog.exec();
 }
 
@@ -4383,6 +4607,22 @@ void MainWindow::pumpMpvEvents() {
                 QStringLiteral("MPV_EVENT: %1 (%2)")
                     .arg(mpvEventName(event->event_id))
                     .arg(event->event_id));
+        }
+
+        if (event->event_id == MPV_EVENT_COMMAND_REPLY &&
+            (event->reply_userdata == kEqualizerRemoveCommandId ||
+             event->reply_userdata == kEqualizerAddCommandId)) {
+            const bool adding = event->reply_userdata == kEqualizerAddCommandId;
+            const QString operation = adding
+                ? QStringLiteral("filter-chain append")
+                : QStringLiteral("previous filter removal");
+            if (event->error < 0) {
+                m_runtimeLogger->append(QStringLiteral("EQUALIZER: mpv %1 failed: %2")
+                    .arg(operation, QString::fromUtf8(mpv_error_string(event->error))));
+            } else {
+                m_runtimeLogger->append(QStringLiteral("EQUALIZER: mpv %1 accepted")
+                    .arg(operation));
+            }
         }
 
         if (event->event_id == MPV_EVENT_LOG_MESSAGE && event->data) {
