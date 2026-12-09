@@ -4104,6 +4104,48 @@ void MainWindow::showEqualizerDialog() {
             m_equalizerGains[static_cast<size_t>(i)] = sliders[static_cast<size_t>(i)]->value();
     };
 
+    // Additive master control offsets every band by the same dB amount.
+    // Each 10% step represents +1 dB (or -1 dB) across all ten bands.
+    auto* offsetColumn = new QVBoxLayout();
+    offsetColumn->setContentsMargins(0, 0, 6, 0);
+    offsetColumn->setSpacing(6);
+    auto* offsetValue = new QLabel(QStringLiteral("0%"), &dialog);
+    offsetValue->setAlignment(Qt::AlignHCenter | Qt::AlignVCenter);
+    auto* offsetSlider = new QSlider(Qt::Vertical, &dialog);
+    offsetSlider->setRange(-120, 120);
+    offsetSlider->setSingleStep(10);
+    offsetSlider->setPageStep(20);
+    offsetSlider->setValue(0);
+    offsetSlider->setToolTip(QStringLiteral("Add or subtract the same gain from all bands: 10% = 1 dB"));
+    offsetSlider->setFixedWidth(30);
+    offsetSlider->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Expanding);
+    auto* offsetName = new QLabel(QStringLiteral("Offset"), &dialog);
+    offsetName->setAlignment(Qt::AlignHCenter | Qt::AlignVCenter);
+    offsetColumn->addWidget(offsetValue);
+    offsetColumn->addWidget(offsetSlider, 1, Qt::AlignHCenter);
+    offsetColumn->addWidget(offsetName);
+    slidersLayout->addLayout(offsetColumn);
+
+    std::array<int, 10> offsetBaseGains = m_equalizerGains;
+    connect(offsetSlider, &QSlider::sliderPressed, &dialog, [this, &offsetBaseGains] {
+        offsetBaseGains = m_equalizerGains;
+    });
+    connect(offsetSlider, &QSlider::valueChanged, &dialog,
+            [this, &offsetBaseGains, &sliders, &gainValues, offsetValue, preset](int percent) {
+        offsetValue->setText(QStringLiteral("%1%").arg(percent > 0 ? QStringLiteral("+%1").arg(percent) : QString::number(percent)));
+        preset->setCurrentIndex(0);
+        const int delta = qRound(percent / 10.0);
+        for (int i = 0; i < 10; ++i) {
+            const int adjusted = std::clamp(offsetBaseGains[static_cast<size_t>(i)] + delta, -12, 12);
+            sliders[static_cast<size_t>(i)]->setValue(adjusted);
+            gainValues[static_cast<size_t>(i)]->setText(QStringLiteral("%1 dB").arg(adjusted));
+        }
+    });
+    connect(offsetSlider, &QSlider::sliderReleased, &dialog, [this, &syncGains] {
+        syncGains();
+        if (m_equalizerEnabled) applyEqualizer();
+    });
+
     // The master control scales the whole current EQ curve from a snapshot
     // taken when the user starts dragging. 100% leaves the curve unchanged.
     auto* masterColumn = new QVBoxLayout();
