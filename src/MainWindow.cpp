@@ -4038,8 +4038,13 @@ void MainWindow::applyEqualizer() {
     }
 
     if (m_stereoSeparationPercent != 100) {
-        const double multiplier = m_stereoSeparationPercent / 100.0;
-        filters << QStringLiteral("extrastereo=m=%1").arg(multiplier, 0, 'f', 2);
+        // FFmpeg extrastereo uses 0 for the untouched stereo image. Negative
+        // values narrow the image; positive values increase L/R difference.
+        // Map 0% to mono (-0.5), 100% to neutral (0), and 300% to +2.
+        const double multiplier = m_stereoSeparationPercent <= 100
+            ? (m_stereoSeparationPercent - 100) / 200.0
+            : (m_stereoSeparationPercent - 100) / 100.0;
+        filters << QStringLiteral("extrastereo=m=%1").arg(multiplier, 0, 'f', 3);
     }
 
     if (m_powerBarEnabled) {
@@ -4079,9 +4084,17 @@ void MainWindow::showEqualizerDialog() {
     dialog.resize(720, 430);
 
     auto* layout = new QVBoxLayout(&dialog);
+    auto* enableRow = new QHBoxLayout();
     auto* enable = new QCheckBox(QStringLiteral("Enable Equalizer"), &dialog);
     enable->setChecked(m_equalizerEnabled);
-    layout->addWidget(enable);
+    enableRow->addWidget(enable);
+    auto* resetCurveButton = new QPushButton(QStringLiteral("Reset Curve"), &dialog);
+    auto* resetOffsetButton = new QPushButton(QStringLiteral("Reset Offset"), &dialog);
+    auto* resetStereoButton = new QPushButton(QStringLiteral("Reset Stereo Separation"), &dialog);
+    enableRow->addWidget(resetCurveButton);
+    enableRow->addWidget(resetOffsetButton);
+    enableRow->addWidget(resetStereoButton);
+    layout->addLayout(enableRow);
 
     auto* presetRow = new QHBoxLayout();
     presetRow->addWidget(new QLabel(QStringLiteral("Preset:"), &dialog));
@@ -4194,18 +4207,6 @@ void MainWindow::showEqualizerDialog() {
         updateMasterGains();
     });
 
-    auto* resetMastersButton = new QPushButton(QStringLiteral("Reset Curve & Offset"), &dialog);
-    resetMastersButton->setToolTip(QStringLiteral("Return both master controls to neutral without changing the underlying EQ curve"));
-    connect(resetMastersButton, &QPushButton::clicked, &dialog,
-            [this, masterSlider, offsetSlider, &updateMasterGains] {
-        m_equalizerCurvePercent = 100;
-        m_equalizerOffsetPercent = 0;
-        masterSlider->setValue(100);
-        offsetSlider->setValue(0);
-        updateMasterGains();
-        if (m_equalizerEnabled) applyEqualizer();
-    });
-    masterControlsLayout->addWidget(resetMastersButton);
     slidersLayout->addLayout(masterControlsLayout);
 
     for (int i = 0; i < 10; ++i) {
@@ -4290,19 +4291,48 @@ void MainWindow::showEqualizerDialog() {
     powerSlider->setToolTip(QStringLiteral("Volume boost: 100% to 300%"));
     layout->addWidget(powerValue);
     layout->addWidget(powerSlider);
-    auto* stereoLabel = new QLabel(QStringLiteral("Stereo Separation — %1%").arg(m_stereoSeparationPercent), &dialog);
+    auto* stereoLabel = new QLabel(
+        QStringLiteral("Stereo Separation — %1%  (0% Mono  •  100% Original  •  300% Extra Wide)")
+            .arg(m_stereoSeparationPercent), &dialog);
     stereoLabel->setAlignment(Qt::AlignCenter);
     layout->addWidget(stereoLabel);
     auto* stereoSlider = new QSlider(Qt::Horizontal, &dialog);
     stereoSlider->setRange(0, 300);
-    stereoSlider->setSingleStep(5);
-    stereoSlider->setPageStep(25);
+    stereoSlider->setSingleStep(1);
+    stereoSlider->setPageStep(10);
     stereoSlider->setValue(m_stereoSeparationPercent);
-    stereoSlider->setToolTip(QStringLiteral("Stereo width: 100% is normal; up to 300% increases separation"));
+    stereoSlider->setToolTip(QStringLiteral(
+        "Adjust stereo width. 0% folds to mono, 100% preserves the original stereo image, "
+        "and values above 100% widen the left/right difference."));
     layout->addWidget(stereoSlider);
     connect(stereoSlider, &QSlider::valueChanged, &dialog, [this, stereoLabel](int value) {
         m_stereoSeparationPercent = value;
-        stereoLabel->setText(QStringLiteral("Stereo Separation — %1%").arg(value));
+        stereoLabel->setText(
+            QStringLiteral("Stereo Separation — %1%  (0% Mono  •  100% Original  •  300% Extra Wide)")
+                .arg(value));
+        applyEqualizer();
+    });
+
+    connect(resetCurveButton, &QPushButton::clicked, &dialog,
+            [this, masterSlider, &updateMasterGains] {
+        m_equalizerCurvePercent = 100;
+        masterSlider->setValue(100);
+        updateMasterGains();
+        if (m_equalizerEnabled) applyEqualizer();
+    });
+    connect(resetOffsetButton, &QPushButton::clicked, &dialog,
+            [this, offsetSlider, &updateMasterGains] {
+        m_equalizerOffsetPercent = 0;
+        offsetSlider->setValue(0);
+        updateMasterGains();
+        if (m_equalizerEnabled) applyEqualizer();
+    });
+    connect(resetStereoButton, &QPushButton::clicked, &dialog,
+            [this, stereoSlider, stereoLabel] {
+        m_stereoSeparationPercent = 100;
+        stereoSlider->setValue(100);
+        stereoLabel->setText(
+            QStringLiteral("Stereo Separation — 100%  (0% Mono  •  100% Original  •  300% Extra Wide)"));
         applyEqualizer();
     });
     connect(powerSlider, &QSlider::valueChanged, &dialog, [this, powerValue](int value) {
