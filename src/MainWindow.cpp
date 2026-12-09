@@ -4137,7 +4137,7 @@ void MainWindow::showEqualizerDialog() {
     layout->addLayout(slidersLayout);
 
     connect(preset, qOverload<int>(&QComboBox::currentIndexChanged), &dialog,
-            [this, preset, &sliders, enable](int) {
+            [this, preset, &sliders, enable, &applyingPreset](int) {
         const QString id = preset->currentData().toString();
         std::array<int, 10> gains{};
         if (id == QStringLiteral("separation")) {
