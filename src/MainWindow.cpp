@@ -4021,7 +4021,7 @@ void MainWindow::applyEqualizer() {
     const char* removeArgs[] = {"change-list", "af", "remove", "@rex-equalizer", nullptr};
     mpv_command_async(m_mpv, 0, removeArgs);
 
-    if (!m_equalizerEnabled && !m_powerBarEnabled) {
+    if (!m_equalizerEnabled && !m_powerBarEnabled && m_stereoSeparationPercent == 100) {
         if (m_runtimeLogger) m_runtimeLogger->append(QStringLiteral("EQUALIZER: disabled; power bar disabled"));
         return;
     }
@@ -4037,6 +4037,11 @@ void MainWindow::applyEqualizer() {
         }
     }
 
+    if (m_stereoSeparationPercent != 100) {
+        const double multiplier = m_stereoSeparationPercent / 100.0;
+        filters << QStringLiteral("extrastereo=m=%1").arg(multiplier, 0, 'f', 2);
+    }
+
     if (m_powerBarEnabled) {
         const double multiplier = m_powerBarPercent / 100.0;
         filters << QStringLiteral("volume=%1").arg(multiplier, 0, 'f', 2);
@@ -4050,7 +4055,7 @@ void MainWindow::applyEqualizer() {
 
     if (m_runtimeLogger) {
         m_runtimeLogger->append(
-            QStringLiteral("EQUALIZER: %1 gains=%2; POWER BAR: %3 at %4%")
+            QStringLiteral("EQUALIZER: %1 gains=%2; STEREO SEPARATION: %3%; POWER BAR: %4 at %5%")
                 .arg(m_equalizerEnabled ? QStringLiteral("enabled") : QStringLiteral("disabled"))
                 .arg(QStringList{
                     QString::number(m_equalizerGains[0]),
@@ -4059,6 +4064,7 @@ void MainWindow::applyEqualizer() {
                     QString::number(m_equalizerGains[3]),
                     QString::number(m_equalizerGains[4])
                 }.join(QStringLiteral(",")))
+                .arg(m_stereoSeparationPercent)
                 .arg(m_powerBarEnabled ? QStringLiteral("enabled") : QStringLiteral("disabled"))
                 .arg(m_powerBarPercent, 0, 'f', 0));
     }
@@ -4199,61 +4205,8 @@ void MainWindow::showEqualizerDialog() {
         updateMasterGains();
         if (m_equalizerEnabled) applyEqualizer();
     });
-    masterControlsLayout->addWidget(resetMastersButton);\n    slidersLayout->addLayout(masterControlsLayout);
-
-    for (int i = 0; i < 10; ++i) {
-            const int adjusted = std::clamp(offsetBaseGains[static_cast<size_t>(i)] + delta, -12, 12);
-            sliders[static_cast<size_t>(i)]->setValue(adjusted);
-            gainValues[static_cast<size_t>(i)]->setText(QStringLiteral("%1 dB").arg(adjusted));
-        }
-    });
-    connect(offsetSlider, &QSlider::sliderReleased, &dialog, [this, &syncGains] {
-        syncGains();
-        if (m_equalizerEnabled) applyEqualizer();
-    });
-
-    // The master control scales the whole current EQ curve from a snapshot
-    // taken when the user starts dragging. 100% leaves the curve unchanged.
-    auto* masterColumn = new QVBoxLayout();
-    masterColumn->setContentsMargins(0, 0, 6, 0);
-    masterColumn->setSpacing(6);
-    auto* masterValue = new QLabel(QStringLiteral("100%"), &dialog);
-    masterValue->setAlignment(Qt::AlignHCenter | Qt::AlignVCenter);
-    auto* masterSlider = new QSlider(Qt::Vertical, &dialog);
-    masterSlider->setRange(0, 200);
-    masterSlider->setSingleStep(5);
-    masterSlider->setPageStep(20);
-    masterSlider->setValue(100);
-    masterSlider->setToolTip(QStringLiteral("Scale all EQ bands proportionally: 0% to 200%"));
-    masterSlider->setFixedWidth(30);
-    masterSlider->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Expanding);
-    auto* masterName = new QLabel(QStringLiteral("Curve"), &dialog);
-    masterName->setAlignment(Qt::AlignHCenter | Qt::AlignVCenter);
-    masterColumn->addWidget(masterValue);
-    masterColumn->addWidget(masterSlider, 1, Qt::AlignHCenter);
-    masterColumn->addWidget(masterName);
-    slidersLayout->addLayout(masterColumn);
-
-    std::array<int, 10> masterBaseGains = m_equalizerGains;
-    connect(masterSlider, &QSlider::sliderPressed, &dialog, [this, &masterBaseGains] {
-        masterBaseGains = m_equalizerGains;
-    });
-    connect(masterSlider, &QSlider::valueChanged, &dialog,
-            [this, &masterBaseGains, &sliders, &gainValues, masterValue, preset](int percent) {
-        masterValue->setText(QStringLiteral("%1%").arg(percent));
-        preset->setCurrentIndex(0);
-        for (int i = 0; i < 10; ++i) {
-            const int scaled = std::clamp(
-                static_cast<int>(std::lround(masterBaseGains[static_cast<size_t>(i)] * percent / 100.0)),
-                -12, 12);
-            sliders[static_cast<size_t>(i)]->setValue(scaled);
-            gainValues[static_cast<size_t>(i)]->setText(QStringLiteral("%1 dB").arg(scaled));
-        }
-    });
-    connect(masterSlider, &QSlider::sliderReleased, &dialog, [this, &syncGains] {
-        syncGains();
-        if (m_equalizerEnabled) applyEqualizer();
-    });
+    masterControlsLayout->addWidget(resetMastersButton);
+    slidersLayout->addLayout(masterControlsLayout);
 
     for (int i = 0; i < 10; ++i) {
         auto* column = new QVBoxLayout();
@@ -4337,6 +4290,21 @@ void MainWindow::showEqualizerDialog() {
     powerSlider->setToolTip(QStringLiteral("Volume boost: 100% to 300%"));
     layout->addWidget(powerValue);
     layout->addWidget(powerSlider);
+    auto* stereoLabel = new QLabel(QStringLiteral("Stereo Separation — %1%").arg(m_stereoSeparationPercent), &dialog);
+    stereoLabel->setAlignment(Qt::AlignCenter);
+    layout->addWidget(stereoLabel);
+    auto* stereoSlider = new QSlider(Qt::Horizontal, &dialog);
+    stereoSlider->setRange(0, 300);
+    stereoSlider->setSingleStep(5);
+    stereoSlider->setPageStep(25);
+    stereoSlider->setValue(m_stereoSeparationPercent);
+    stereoSlider->setToolTip(QStringLiteral("Stereo width: 100% is normal; up to 300% increases separation"));
+    layout->addWidget(stereoSlider);
+    connect(stereoSlider, &QSlider::valueChanged, &dialog, [this, stereoLabel](int value) {
+        m_stereoSeparationPercent = value;
+        stereoLabel->setText(QStringLiteral("Stereo Separation — %1%").arg(value));
+        applyEqualizer();
+    });
     connect(powerSlider, &QSlider::valueChanged, &dialog, [this, powerValue](int value) {
         m_powerBarPercent = std::clamp(static_cast<double>(value), 100.0, 300.0);
         powerValue->setText(QStringLiteral("%1%").arg(value));
