@@ -4100,8 +4100,15 @@ void MainWindow::showEqualizerDialog() {
     bool applyingPreset = false;
 
     auto syncGains = [this, &sliders] {
-        for (int i = 0; i < 10; ++i)
-            m_equalizerGains[static_cast<size_t>(i)] = sliders[static_cast<size_t>(i)]->value();
+        const int offsetDb = qRound(m_equalizerOffsetPercent / 10.0);
+        for (int i = 0; i < 10; ++i) {
+            const int actual = sliders[static_cast<size_t>(i)]->value();
+            m_equalizerGains[static_cast<size_t>(i)] = actual;
+            const double curve = std::max(0.01, m_equalizerCurvePercent / 100.0);
+            m_equalizerMasterBaseGains[static_cast<size_t>(i)] = std::clamp(
+                static_cast<int>(std::lround((actual - offsetDb) / curve)), -12, 12);
+        }
+        m_equalizerMasterBaseInitialized = true;
     };
 
     if (!m_equalizerMasterBaseInitialized) {
@@ -4278,7 +4285,7 @@ void MainWindow::showEqualizerDialog() {
     layout->addLayout(slidersLayout);
 
     connect(preset, qOverload<int>(&QComboBox::currentIndexChanged), &dialog,
-            [this, preset, &sliders, enable, &applyingPreset](int) {
+            [this, preset, &sliders, enable, &applyingPreset, masterSlider, offsetSlider](int) {
         const QString id = preset->currentData().toString();
         std::array<int, 10> gains{};
         if (id == QStringLiteral("separation")) {
@@ -4289,6 +4296,12 @@ void MainWindow::showEqualizerDialog() {
             return;
         }
         applyingPreset = true;
+        m_equalizerCurvePercent = 100;
+        m_equalizerOffsetPercent = 0;
+        m_equalizerMasterBaseGains = gains;
+        m_equalizerMasterBaseInitialized = true;
+        masterSlider->setValue(100);
+        offsetSlider->setValue(0);
         for (int i = 0; i < 10; ++i) {
             m_equalizerGains[static_cast<size_t>(i)] = gains[static_cast<size_t>(i)];
             sliders[static_cast<size_t>(i)]->setValue(gains[static_cast<size_t>(i)]);
