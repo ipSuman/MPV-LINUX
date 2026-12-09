@@ -4067,7 +4067,7 @@ void MainWindow::applyEqualizer() {
                     QString::number(m_equalizerGains[1]),
                     QString::number(m_equalizerGains[2]),
                     QString::number(m_equalizerGains[3]),
-                    QString::number(m_equalizerGains[4])
+                    QString::number(m_equalizerGains[4]),
                     QString::number(m_equalizerGains[5]),
                     QString::number(m_equalizerGains[6]),
                     QString::number(m_equalizerGains[7]),
@@ -4130,9 +4130,11 @@ void MainWindow::showEqualizerDialog() {
         for (int i = 0; i < 10; ++i) {
             const int actual = sliders[static_cast<size_t>(i)]->value();
             m_equalizerGains[static_cast<size_t>(i)] = actual;
-            const double curve = std::max(0.01, m_equalizerCurvePercent / 100.0);
-            m_equalizerMasterBaseGains[static_cast<size_t>(i)] = std::clamp(
-                static_cast<int>(std::lround((actual - offsetDb) / curve)), -12, 12);
+            const double curve = m_equalizerCurvePercent / 100.0;
+            const int base = curve > 0.001
+                ? static_cast<int>(std::lround((actual - offsetDb) / curve))
+                : actual - offsetDb;
+            m_equalizerMasterBaseGains[static_cast<size_t>(i)] = std::clamp(base, -12, 12);
         }
         m_equalizerMasterBaseInitialized = true;
     };
