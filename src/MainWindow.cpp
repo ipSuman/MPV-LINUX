@@ -1190,6 +1190,12 @@ void MainWindow::buildUi() {
     connect(captureButton, &QPushButton::clicked, this, &MainWindow::captureScreenshot);
     row2->addWidget(captureButton);
 
+    auto* rotateButton = new QPushButton(m_controls);
+    setMainPanelButtonIcon(rotateButton, MainPanelIcon::Rotate, QStringLiteral("Rotate video 90° clockwise"));
+    rotateButton->setToolTip(QStringLiteral("Rotate video 90° clockwise"));
+    connect(rotateButton, &QPushButton::clicked, this, &MainWindow::rotateVideo90);
+    row2->addWidget(rotateButton);
+
     row2->addWidget(m_cropButton);
 
     m_cutProgressBar = new QProgressBar(m_controls);
