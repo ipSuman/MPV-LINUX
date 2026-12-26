@@ -718,8 +718,20 @@ MainWindow::MainWindow(const QString& mediaPath, QWidget* parent)
     m_diagnosticReporter = new DiagnosticReporter(m_mpv, m_runtimeLogger, m_playlistController, this);
     m_diagnosticReporter->setControlStateProvider([this] { return diagnosticControlState(); });
     m_displayController = new DisplayController(
-        this, &m_saturation, &m_brightness, &m_contrast,
-        [this](const char* property, double value) { setPropertyDouble(property, value); }, this);
+        this, &m_saturation, &m_brightness, &m_contrast, &m_brightnessBoost,
+        [this](const char* property, double value) { setPropertyDouble(property, value); },
+        [this](int value) {
+            if (!m_mpv) return;
+            const char* removeArgs[] = {"vf", "remove", "@rex_brightness", nullptr};
+            mpv_command_async(m_mpv, 0, removeArgs);
+            if (value > 100) {
+                const double gamma = 100.0 / static_cast<double>(value);
+                const QByteArray filter = QStringLiteral("@rex_brightness:lavfi=[eq=gamma=%1]")
+                    .arg(QString::number(gamma, 'f', 3)).toUtf8();
+                const char* addArgs[] = {"vf", "add", filter.constData(), nullptr};
+                mpv_command_async(m_mpv, 0, addArgs);
+            }
+        }, this);
     connect(m_displayController, &DisplayController::logMessage,
             m_runtimeLogger, &RuntimeLogger::append);
     m_screenshotController = new ScreenshotController(m_mpv, this);
@@ -1797,6 +1809,7 @@ void MainWindow::loadControlSettings() {
     m_saturation = std::clamp(settings.value(QStringLiteral("display/saturation"), m_saturation).toInt(), -100, 100);
     m_brightness = std::clamp(settings.value(QStringLiteral("display/brightness"), m_brightness).toInt(), -100, 100);
     m_contrast = std::clamp(settings.value(QStringLiteral("display/contrast"), m_contrast).toInt(), -100, 100);
+    m_brightnessBoost = std::clamp(settings.value(QStringLiteral("display/brightnessBoost"), m_brightnessBoost).toInt(), 100, 500);
 }
 
 void MainWindow::applyInterfaceFont(const QString& fontPath, const QString& fontFamily, int pointSize) {
