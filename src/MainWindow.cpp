@@ -4220,6 +4220,11 @@ void MainWindow::showEqualizerDialog() {
     offsetSlider->setPageStep(20);
     offsetSlider->setValue(m_equalizerOffsetPercent);
     offsetSlider->setToolTip(QStringLiteral("Add/subtract the same gain on every band: 10% = 1 dB"));
+    offsetSlider->setStyleSheet(QStringLiteral(
+        "QSlider::groove:vertical{background:#555;width:6px;border-radius:3px;}"
+        "QSlider::sub-page:vertical{background:#f1c40f;border-radius:3px;}"
+        "QSlider::add-page:vertical{background:#444;border-radius:3px;}"
+        "QSlider::handle:vertical{background:#f1c40f;border:1px solid #c9a20a;height:14px;margin:0 -5px;border-radius:7px;}"));
     offsetSlider->setFixedWidth(30);
     offsetSlider->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Expanding);
     auto* offsetName = new QLabel(QStringLiteral("Offset"), &dialog);
@@ -4241,6 +4246,11 @@ void MainWindow::showEqualizerDialog() {
     masterSlider->setPageStep(20);
     masterSlider->setValue(m_equalizerCurvePercent);
     masterSlider->setToolTip(QStringLiteral("Scale all EQ bands proportionally: 0% to 200%"));
+    masterSlider->setStyleSheet(QStringLiteral(
+        "QSlider::groove:vertical{background:#555;width:6px;border-radius:3px;}"
+        "QSlider::sub-page:vertical{background:#f1c40f;border-radius:3px;}"
+        "QSlider::add-page:vertical{background:#444;border-radius:3px;}"
+        "QSlider::handle:vertical{background:#f1c40f;border:1px solid #c9a20a;height:14px;margin:0 -5px;border-radius:7px;}"));
     masterSlider->setFixedWidth(30);
     masterSlider->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Expanding);
     auto* masterName = new QLabel(QStringLiteral("Curve"), &dialog);
@@ -4342,12 +4352,17 @@ void MainWindow::showEqualizerDialog() {
     auto* powerValue = new QLabel(QStringLiteral("%1%").arg(m_powerBarPercent, 0, 'f', 0), &dialog);
     powerValue->setAlignment(Qt::AlignCenter);
     auto* powerSlider = new QSlider(Qt::Horizontal, &dialog);
-    powerSlider->setRange(100, 300);
+    powerSlider->setRange(100, 700);
     powerSlider->setSingleStep(5);
     powerSlider->setPageStep(25);
     powerSlider->setValue(static_cast<int>(std::lround(m_powerBarPercent)));
     powerSlider->setEnabled(m_powerBarEnabled);
-    powerSlider->setToolTip(QStringLiteral("Volume boost: 100% to 300%"));
+    powerSlider->setToolTip(QStringLiteral("Volume boost: 100% to 700%"));
+    powerSlider->setStyleSheet(QStringLiteral(
+        "QSlider::groove:horizontal{background:#555;height:6px;border-radius:3px;}"
+        "QSlider::sub-page:horizontal{background:#e53935;border-radius:3px;}"
+        "QSlider::add-page:horizontal{background:#444;border-radius:3px;}"
+        "QSlider::handle:horizontal{background:#e53935;border:1px solid #b71c1c;width:14px;margin:-5px 0;border-radius:7px;}"));
     layout->addWidget(powerValue);
     layout->addWidget(powerSlider);
     auto* stereoLabel = new QLabel(
@@ -4402,7 +4417,7 @@ void MainWindow::showEqualizerDialog() {
         applyEqualizer();
     });
     connect(powerSlider, &QSlider::valueChanged, &dialog, [this, powerValue](int value) {
-        m_powerBarPercent = std::clamp(static_cast<double>(value), 100.0, 300.0);
+        m_powerBarPercent = std::clamp(static_cast<double>(value), 100.0, 700.0);
         powerValue->setText(QStringLiteral("%1%").arg(value));
         if (m_powerBarEnabled) applyEqualizer();
     });
