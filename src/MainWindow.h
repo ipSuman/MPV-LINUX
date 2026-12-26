@@ -97,6 +97,7 @@ private slots:
     void showSpeedMenu();
     void showEqualizerDialog();
     void applyEqualizer();
+    void applyEqualizerNow();
     void applyControlFocusPolicy();
     void increasePlaybackSpeed();
     void decreasePlaybackSpeed();
@@ -171,6 +172,8 @@ private:
 
     mpv_handle* m_mpv = nullptr;
     QTimer m_uiTimer;
+    QTimer m_equalizerApplyTimer;
+    bool m_equalizerFilterApplied = false;
     // Observed mpv properties keep the periodic UI update off the synchronous API.
     double m_uiPosition = 0.0;
     double m_uiDuration = 0.0;
