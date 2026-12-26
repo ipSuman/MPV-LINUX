@@ -719,22 +719,33 @@ MainWindow::MainWindow(const QString& mediaPath, QWidget* parent)
     m_diagnosticReporter->setControlStateProvider([this] { return diagnosticControlState(); });
     m_displayController = new DisplayController(
         this, &m_saturation, &m_brightness, &m_contrast, &m_brightnessBoost,
-        [this](const char* property, double value) { setPropertyDouble(property, value); },
-        [this](int value) {
-            if (!m_mpv) return;
-            if (value <= 100) {
-                const char* removeArgs[] = {"vf", "remove", "@rex_brightness", nullptr};
-                mpv_command_async(m_mpv, 0, removeArgs);
+        [this](const char* property, double value) {
+            if (QString::fromUtf8(property) == QStringLiteral("brightness")) {
+                // Keep the original Display brightness control and Boost Brightness
+                // on the same mpv VO property so their effects combine predictably.
+                const double boostOffset = (m_brightnessBoost - 100) * 0.25;
+                const double effectiveBrightness = std::clamp(value + boostOffset, -100.0, 100.0);
+                setPropertyDouble("brightness", effectiveBrightness);
+                if (m_runtimeLogger)
+                    m_runtimeLogger->append(QStringLiteral("DISPLAY: base brightness=%1; boost=%2%; effective mpv brightness=%3")
+                        .arg(value).arg(m_brightnessBoost).arg(effectiveBrightness));
                 return;
             }
-            // FFmpeg eq gamma > 1 brightens midtones; gamma < 1 darkens them.
-            const double gamma = static_cast<double>(value) / 100.0;
-            const QByteArray filter = QStringLiteral("@rex_brightness:lavfi=[eq=gamma=%1]")
-                .arg(QString::number(gamma, 'f', 3)).toUtf8();
-            // Adding an existing label replaces that filter, avoiding a remove/add
-            // pair and an unnecessary intermediate filter-chain rebuild per slider tick.
-            const char* addArgs[] = {"vf", "add", filter.constData(), nullptr};
-            mpv_command_async(m_mpv, 0, addArgs);
+            setPropertyDouble(property, value);
+        },
+        [this](int value) {
+            if (!m_mpv) return;
+            // Use mpv's native video-output brightness control, the same control
+            // already used by the existing Display > Brightness slider. This avoids
+            // relying on a lavfi filter that may be rejected by a hardware-decoded
+            // video chain without the old code checking its asynchronous error.
+            const double boostOffset = (std::clamp(value, 100, 500) - 100) * 0.25;
+            const double effectiveBrightness =
+                std::clamp(static_cast<double>(m_brightness) + boostOffset, -100.0, 100.0);
+            setPropertyDouble("brightness", effectiveBrightness);
+            if (m_runtimeLogger)
+                m_runtimeLogger->append(QStringLiteral("DISPLAY: brightness boost=%1%; base=%2; effective mpv brightness=%3")
+                    .arg(value).arg(m_brightness).arg(effectiveBrightness));
         }, this);
     connect(m_displayController, &DisplayController::logMessage,
             m_runtimeLogger, &RuntimeLogger::append);
