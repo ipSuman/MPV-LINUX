@@ -2647,6 +2647,7 @@ bool MainWindow::initializeMpv() {
     mpv_observe_property(m_mpv, 3, "pause", MPV_FORMAT_FLAG);
     mpv_observe_property(m_mpv, 4, "mute", MPV_FORMAT_FLAG);
     mpv_observe_property(m_mpv, 5, "volume", MPV_FORMAT_DOUBLE);
+    mpv_observe_property(m_mpv, 6, "hwdec-current", MPV_FORMAT_STRING);
 
     // Normal playback keeps mpv informational logging disabled because it can be
     // high-frequency. Verbose logging is an explicit opt-in from Controls.
@@ -3919,7 +3920,7 @@ void MainWindow::updatePlaybackInhibit(bool active) {
 
 void MainWindow::updateHardwareButton() {
     if (!m_hwButton || !m_mpv) return;
-    const QString current = getPropertyString("hwdec-current").trimmed().toLower();
+    const QString current = m_uiHardwareDecoder;
     if (m_lastHardwareDecoder == current) return;
     m_lastHardwareDecoder = current;
     const bool hardwareActive = !current.isEmpty() && current != QStringLiteral("no");
@@ -4627,6 +4628,13 @@ void MainWindow::pumpMpvEvents() {
                     break;
                 case 4: if (property->format == MPV_FORMAT_FLAG) m_uiMuted = *static_cast<int*>(property->data) != 0; break;
                 case 5: if (property->format == MPV_FORMAT_DOUBLE) m_uiVolume = *static_cast<double*>(property->data); break;
+                case 6:
+                    if (property->format == MPV_FORMAT_STRING) {
+                        const char* value = *static_cast<char**>(property->data);
+                        m_uiHardwareDecoder = QString::fromUtf8(value ? value : "").trimmed().toLower();
+                        updateHardwareButton();
+                    }
+                    break;
                 default: break;
                 }
             }
@@ -4858,13 +4866,7 @@ void MainWindow::updatePlaybackUi() {
         m_audioModeVolumeSlider->blockSignals(wasBlocked);
     }
 
-    // hwdec-current is a synchronous libmpv query. It changes rarely, so do
-    // not poll it on every UI tick during normal playback.
-    const qint64 now = QDateTime::currentMSecsSinceEpoch();
-    if (now - m_lastHardwareCheckMs >= 5000) {
-        m_lastHardwareCheckMs = now;
-        updateHardwareButton();
-    }
+    // Decoder status is delivered through mpv's asynchronous property events.
 
     QString currentPath;
     // The path is only needed while resolving a pending resume entry. Avoid
