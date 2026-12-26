@@ -725,7 +725,8 @@ MainWindow::MainWindow(const QString& mediaPath, QWidget* parent)
             const char* removeArgs[] = {"vf", "remove", "@rex_brightness", nullptr};
             mpv_command_async(m_mpv, 0, removeArgs);
             if (value > 100) {
-                const double gamma = 100.0 / static_cast<double>(value);
+                // FFmpeg eq gamma > 1 brightens midtones; gamma < 1 darkens them.
+                const double gamma = static_cast<double>(value) / 100.0;
                 const QByteArray filter = QStringLiteral("@rex_brightness:lavfi=[eq=gamma=%1]")
                     .arg(QString::number(gamma, 'f', 3)).toUtf8();
                 const char* addArgs[] = {"vf", "add", filter.constData(), nullptr};
