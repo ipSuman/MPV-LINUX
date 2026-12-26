@@ -529,6 +529,10 @@ MainWindow::MainWindow(const QString& mediaPath, QWidget* parent)
     setFocusPolicy(Qt::StrongFocus);
     m_controlSettings = new ControlSettings;
     loadControlSettings();
+    m_equalizerApplyTimer.setSingleShot(true);
+    m_equalizerApplyTimer.setInterval(120);
+    connect(&m_equalizerApplyTimer, &QTimer::timeout,
+            this, &MainWindow::applyEqualizerNow);
     m_playlistController = new PlaylistController();
     buildUi();
     m_gamepadController = new GamepadController(this);
@@ -4038,19 +4042,15 @@ void MainWindow::showSpeedMenu() {
     menu.exec(QPoint(x, y));
 }
 void MainWindow::applyEqualizer() {
+    // Slider changes update their labels immediately, but filter graph changes
+    // are coalesced so a continuous drag cannot repeatedly rebuild the audio
+    // pipeline. sliderReleased flushes the final value immediately.
+    m_equalizerApplyTimer.start();
+}
+
+void MainWindow::applyEqualizerNow() {
+    m_equalizerApplyTimer.stop();
     if (!m_mpv) return;
-
-    const char* removeArgs[] = {"change-list", "af", "remove", "@rex-equalizer", nullptr};
-    const int removeResult = mpv_command_async(m_mpv, kEqualizerRemoveCommandId, removeArgs);
-    if (removeResult < 0 && m_runtimeLogger) {
-        m_runtimeLogger->append(QStringLiteral("EQUALIZER: could not queue old-filter removal: %1")
-            .arg(QString::fromUtf8(mpv_error_string(removeResult))));
-    }
-
-    if (!m_equalizerEnabled && !m_powerBarEnabled && m_stereoSeparationPercent == 100) {
-        if (m_runtimeLogger) m_runtimeLogger->append(QStringLiteral("EQUALIZER: disabled; power bar disabled"));
-        return;
-    }
 
     QStringList filters;
 
@@ -4066,17 +4066,10 @@ void MainWindow::applyEqualizer() {
     if (m_stereoSeparationPercent != 100) {
         // Centre the low end before widening: convert L/R to Mid/Side, apply
         // a 4th-order (24 dB/oct) high-pass only to Side, then reconstruct L/R.
-        // This makes bass below roughly 120 Hz effectively mono while keeping
-        // the original centre signal and the upper stereo image intact.
-        // FFmpeg's channel selector FR addresses the second channel (Side)
-        // after the L/R -> M/S conversion.
         filters << QStringLiteral("stereotools=mode=lr>ms");
         filters << QStringLiteral("highpass=f=120:p=2:channels=FR");
         filters << QStringLiteral("highpass=f=120:p=2:channels=FR");
         filters << QStringLiteral("stereotools=mode=ms>lr");
-
-        // FFmpeg extrastereo scales the L-R (Side) component around the
-        // unchanged L+R (Mid) component: 0 = mono, 1 = original, 3 = 3x Side.
         const double multiplier = m_stereoSeparationPercent / 100.0;
         filters << QStringLiteral("extrastereo=m=%1").arg(multiplier, 0, 'f', 3);
     }
@@ -4086,22 +4079,38 @@ void MainWindow::applyEqualizer() {
         filters << QStringLiteral("volume=%1").arg(multiplier, 0, 'f', 2);
     }
 
+    if (filters.isEmpty()) {
+        if (!m_equalizerFilterApplied) {
+            if (m_runtimeLogger)
+                m_runtimeLogger->append(QStringLiteral("EQUALIZER: no active processing; no filter rebuild needed"));
+            return;
+        }
+        const char* removeArgs[] = {"af", "remove", "@rex-equalizer", nullptr};
+        const int result = mpv_command_async(m_mpv, kEqualizerRemoveCommandId, removeArgs);
+        if (m_runtimeLogger) {
+            m_runtimeLogger->append(QStringLiteral("EQUALIZER: filter removal started"));
+            if (result < 0)
+                m_runtimeLogger->append(QStringLiteral("EQUALIZER: could not queue filter removal: %1")
+                    .arg(QString::fromUtf8(mpv_error_string(result))));
+        }
+        return;
+    }
+
     const QString filter = QStringLiteral("@rex-equalizer:lavfi=[%1]")
         .arg(filters.join(QLatin1Char(',')));
     const QByteArray encoded = filter.toUtf8();
-    const char* addArgs[] = {"change-list", "af", "append", encoded.constData(), nullptr};
-    const int addResult = mpv_command_async(m_mpv, kEqualizerAddCommandId, addArgs);
-    if (m_runtimeLogger) {
-        m_runtimeLogger->append(QStringLiteral("EQUALIZER: submitting audio filter chain: %1").arg(filter));
-        if (addResult < 0) {
-            m_runtimeLogger->append(QStringLiteral("EQUALIZER: could not queue filter chain: %1")
-                .arg(QString::fromUtf8(mpv_error_string(addResult))));
-        }
-    }
 
+    // mpv replaces an existing filter when af add uses the same label.
+    // This performs one chain update instead of remove + append (two rebuilds).
+    const char* addArgs[] = {"af", "add", encoded.constData(), nullptr};
+    const int result = mpv_command_async(m_mpv, kEqualizerAddCommandId, addArgs);
     if (m_runtimeLogger) {
+        m_runtimeLogger->append(QStringLiteral("EQUALIZER: filter update started: %1").arg(filter));
+        if (result < 0)
+            m_runtimeLogger->append(QStringLiteral("EQUALIZER: could not queue filter update: %1")
+                .arg(QString::fromUtf8(mpv_error_string(result))));
         m_runtimeLogger->append(
-            QStringLiteral("EQUALIZER: %1 gains=%2; STEREO SEPARATION: %3% (bass centred below 120 Hz when adjusted); POWER BAR: %4 at %5%")
+            QStringLiteral("EQUALIZER: %1 gains=%2; STEREO SEPARATION: %3%; POWER BAR: %4 at %5%")
                 .arg(m_equalizerEnabled ? QStringLiteral("enabled") : QStringLiteral("disabled"))
                 .arg(QStringList{
                     QString::number(m_equalizerGains[0]),
@@ -4260,6 +4269,8 @@ void MainWindow::showEqualizerDialog() {
     masterColumn->addWidget(masterName);
     masterControlsRow->addLayout(masterColumn);
 
+    connect(offsetSlider, &QSlider::sliderReleased, this, [this] { applyEqualizerNow(); });
+    connect(masterSlider, &QSlider::sliderReleased, this, [this] { applyEqualizerNow(); });
     connect(offsetSlider, &QSlider::valueChanged, &dialog,
             [this, offsetValue, &updateMasterGains](int value) {
         m_equalizerOffsetPercent = value;
@@ -4298,6 +4309,7 @@ void MainWindow::showEqualizerDialog() {
         sliders[static_cast<size_t>(i)] = slider;
         gainValues[static_cast<size_t>(i)] = value;
 
+        connect(slider, &QSlider::sliderReleased, this, [this] { applyEqualizerNow(); });
         connect(slider, &QSlider::valueChanged, &dialog,
                 [this, value, preset, &applyingPreset, &updatingMasterGains, &syncGains](int gain) {
             value->setText(QStringLiteral("%1 dB").arg(gain));
@@ -4380,6 +4392,7 @@ void MainWindow::showEqualizerDialog() {
         "Adjust stereo width. 0% folds to mono, 100% preserves the original stereo image, "
         "and values above 100% widen the left/right difference."));
     layout->addWidget(stereoSlider);
+    connect(stereoSlider, &QSlider::sliderReleased, this, [this] { applyEqualizerNow(); });
     connect(stereoSlider, &QSlider::valueChanged, &dialog, [this, stereoSlider, stereoLabel](int value) {
         const int snappedValue = std::clamp(static_cast<int>(std::lround(value / 5.0)) * 5, 0, 300);
         if (snappedValue != value) {
@@ -4416,6 +4429,7 @@ void MainWindow::showEqualizerDialog() {
             QStringLiteral("Stereo Separation — 100%  (0% Mono  •  100% Original  •  300% Extra Wide)"));
         applyEqualizer();
     });
+    connect(powerSlider, &QSlider::sliderReleased, this, [this] { applyEqualizerNow(); });
     connect(powerSlider, &QSlider::valueChanged, &dialog, [this, powerValue](int value) {
         m_powerBarPercent = std::clamp(static_cast<double>(value), 100.0, 700.0);
         powerValue->setText(QStringLiteral("%1%").arg(value));
@@ -4676,13 +4690,14 @@ void MainWindow::pumpMpvEvents() {
              event->reply_userdata == kEqualizerAddCommandId)) {
             const bool adding = event->reply_userdata == kEqualizerAddCommandId;
             const QString operation = adding
-                ? QStringLiteral("filter-chain append")
-                : QStringLiteral("previous filter removal");
+                ? QStringLiteral("audio filter update")
+                : QStringLiteral("audio filter removal");
             if (event->error < 0) {
-                m_runtimeLogger->append(QStringLiteral("EQUALIZER: mpv %1 failed: %2")
+                m_runtimeLogger->append(QStringLiteral("EQUALIZER: %1 failed: %2")
                     .arg(operation, QString::fromUtf8(mpv_error_string(event->error))));
             } else {
-                m_runtimeLogger->append(QStringLiteral("EQUALIZER: mpv %1 accepted")
+                m_equalizerFilterApplied = adding;
+                m_runtimeLogger->append(QStringLiteral("EQUALIZER: %1 completed successfully")
                     .arg(operation));
             }
         }
