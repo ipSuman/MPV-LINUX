@@ -11,6 +11,7 @@ class DisplayController final : public QObject {
     Q_OBJECT
 public:
     DisplayController(QWidget* parentWidget, int* saturation, int* brightness, int* contrast,
+                      int* gamma,
                       const std::function<void(const char*, double)>& setProperty,
                       QObject* parent = nullptr);
 
@@ -24,5 +25,6 @@ private:
     int* m_saturation = nullptr;
     int* m_brightness = nullptr;
     int* m_contrast = nullptr;
+    int* m_gamma = nullptr;
     std::function<void(const char*, double)> m_setProperty;
 };

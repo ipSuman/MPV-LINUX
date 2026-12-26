@@ -18,6 +18,7 @@ DisplayController::DisplayController(
     int* saturation,
     int* brightness,
     int* contrast,
+    int* gamma,
     const std::function<void(const char*, double)>& setProperty,
     QObject* parent)
     : QObject(parent),
@@ -25,10 +26,11 @@ DisplayController::DisplayController(
       m_saturation(saturation),
       m_brightness(brightness),
       m_contrast(contrast),
+      m_gamma(gamma),
       m_setProperty(setProperty) {}
 
 void DisplayController::showDialog() {
-    if (!m_parentWidget || !m_saturation || !m_brightness || !m_contrast) return;
+    if (!m_parentWidget || !m_saturation || !m_brightness || !m_contrast || !m_gamma) return;
 
     QDialog dialog(m_parentWidget);
     dialog.setWindowTitle(QStringLiteral("Display"));
@@ -42,6 +44,7 @@ void DisplayController::showDialog() {
     const int currentSaturation = std::clamp(*m_saturation, -100, 100);
     const int currentBrightness = std::clamp(*m_brightness, -100, 100);
     const int currentContrast = std::clamp(*m_contrast, -100, 100);
+    const int currentGamma = std::clamp(*m_gamma, -100, 100);
 
     auto makeSlider = [&](const QString& name, int value, const char* property,
                           int* storedValue, const char* settingKey) {
@@ -84,11 +87,13 @@ void DisplayController::showDialog() {
     auto* contrast = makeSlider(
         QStringLiteral("Contrast"), currentContrast, "contrast",
         m_contrast, "display/contrast");
-
+    auto* gamma = makeSlider(
+        QStringLiteral("Gamma"), currentGamma, "gamma",
+        m_gamma, "display/gamma");
     layout->addLayout(form);
 
     auto* note = new QLabel(
-        QStringLiteral("Range: −100 to +100. Changes are applied and remembered immediately."),
+        QStringLiteral("Brightness, contrast, saturation and gamma range from −100 to +100. Changes are applied and remembered immediately."),
         &dialog);
     note->setWordWrap(true);
     layout->addWidget(note);
@@ -102,6 +107,7 @@ void DisplayController::showDialog() {
         saturation->setValue(0);
         brightness->setValue(0);
         contrast->setValue(0);
+        gamma->setValue(0);
     });
     connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::accept);
 
