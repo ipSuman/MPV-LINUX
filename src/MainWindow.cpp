@@ -530,7 +530,7 @@ MainWindow::MainWindow(const QString& mediaPath, QWidget* parent)
     m_controlSettings = new ControlSettings;
     loadControlSettings();
     m_equalizerApplyTimer.setSingleShot(true);
-    m_equalizerApplyTimer.setInterval(120);
+    m_equalizerApplyTimer.setInterval(250);
     connect(&m_equalizerApplyTimer, &QTimer::timeout,
             this, &MainWindow::applyEqualizerNow);
     m_playlistController = new PlaylistController();
@@ -4042,10 +4042,11 @@ void MainWindow::showSpeedMenu() {
     menu.exec(QPoint(x, y));
 }
 void MainWindow::applyEqualizer() {
-    // Slider changes update their labels immediately, but filter graph changes
-    // are coalesced so a continuous drag cannot repeatedly rebuild the audio
-    // pipeline. sliderReleased flushes the final value immediately.
-    m_equalizerApplyTimer.start();
+    // Slider labels update immediately. Filter graph changes are rate-limited
+    // to at most four per second during a drag; sliderReleased flushes the final
+    // value immediately, without waiting for the timer.
+    if (!m_equalizerApplyTimer.isActive())
+        m_equalizerApplyTimer.start();
 }
 
 void MainWindow::applyEqualizerNow() {
