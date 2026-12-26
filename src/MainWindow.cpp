@@ -105,7 +105,6 @@
 namespace {
 constexpr uint64_t kEqualizerRemoveCommandId = 0x5245584551000001ULL;
 constexpr uint64_t kEqualizerAddCommandId = 0x5245584551000002ULL;
-constexpr uint64_t kBrightnessBoostCommandId = 0x5245584551000003ULL;
 
 const QStringList kMediaExtensions = {
     QStringLiteral("mp4"), QStringLiteral("mkv"), QStringLiteral("webm"),
@@ -719,23 +718,10 @@ MainWindow::MainWindow(const QString& mediaPath, QWidget* parent)
     m_diagnosticReporter = new DiagnosticReporter(m_mpv, m_runtimeLogger, m_playlistController, this);
     m_diagnosticReporter->setControlStateProvider([this] { return diagnosticControlState(); });
 
-    // Coalesce rapid slider movements so the video filter is rebuilt only
-    // after the user pauses briefly, rather than once for every mouse event.
-    m_brightnessBoostTimer.setSingleShot(true);
-    m_brightnessBoostTimer.setInterval(120);
-    connect(&m_brightnessBoostTimer, &QTimer::timeout,
-            this, &MainWindow::applyBrightnessBoost);
-
     m_displayController = new DisplayController(
-        this, &m_saturation, &m_brightness, &m_contrast, &m_brightnessBoost,
+        this, &m_saturation, &m_brightness, &m_contrast, &m_gamma,
         [this](const char* property, double value) {
-            // The original Brightness control remains the native mpv VO property.
-            // Boost Brightness is a separate FFmpeg video-filter stage.
             setPropertyDouble(property, value);
-        },
-        [this](int value) {
-            m_brightnessBoost = std::clamp(value, 100, 500);
-            m_brightnessBoostTimer.start();
         }, this);
     connect(m_displayController, &DisplayController::logMessage,
             m_runtimeLogger, &RuntimeLogger::append);
@@ -1814,7 +1800,7 @@ void MainWindow::loadControlSettings() {
     m_saturation = std::clamp(settings.value(QStringLiteral("display/saturation"), m_saturation).toInt(), -100, 100);
     m_brightness = std::clamp(settings.value(QStringLiteral("display/brightness"), m_brightness).toInt(), -100, 100);
     m_contrast = std::clamp(settings.value(QStringLiteral("display/contrast"), m_contrast).toInt(), -100, 100);
-    m_brightnessBoost = std::clamp(settings.value(QStringLiteral("display/brightnessBoost"), m_brightnessBoost).toInt(), 100, 500);
+    m_gamma = std::clamp(settings.value(QStringLiteral("display/gamma"), m_gamma).toInt(), -100, 100);
 }
 
 void MainWindow::applyInterfaceFont(const QString& fontPath, const QString& fontFamily, int pointSize) {
@@ -2678,6 +2664,7 @@ bool MainWindow::initializeMpv() {
     setPropertyDouble("saturation", m_saturation);
     setPropertyDouble("brightness", m_brightness);
     setPropertyDouble("contrast", m_contrast);
+    setPropertyDouble("gamma", m_gamma);
     setPropertyDouble("volume", 60.0);
     return true;
 }
@@ -2907,30 +2894,6 @@ void MainWindow::setPropertyDouble(const char* name, double value) {
     if (result < 0) m_runtimeLogger->append(QStringLiteral("SET_PROPERTY submit FAILED: %1 result=%2").arg(QString::fromUtf8(name)).arg(result));
 }
 
-void MainWindow::applyBrightnessBoost() {
-    // Avoid submitting video filters while idle or for audio-only media.
-    if (!m_mpv || !m_hasVideoTrack) return;
-
-    // FFmpeg's eq gamma is independent of mpv's VO brightness property.
-    // 100% maps to gamma=1.0 (identity); 500% maps to gamma=3.0.
-    // Higher gamma lifts shadow/mid-tone detail without changing the saved
-    // value or runtime state of the regular Brightness slider.
-    const int boost = std::clamp(m_brightnessBoost, 100, 500);
-    const double gamma = 1.0 + (boost - 100) / 200.0;
-    const QString filter = QStringLiteral("@rex-brightness:lavfi=[eq=gamma=%1:gamma_weight=0.85]")
-        .arg(gamma, 0, 'f', 3);
-    const QByteArray encoded = filter.toUtf8();
-    const char* args[] = {"vf", "add", encoded.constData(), nullptr};
-    const int result = mpv_command_async(m_mpv, kBrightnessBoostCommandId, args);
-
-    if (m_runtimeLogger) {
-        m_runtimeLogger->append(QStringLiteral("DISPLAY: submitting independent brightness filter: %1").arg(filter));
-        if (result < 0) {
-            m_runtimeLogger->append(QStringLiteral("DISPLAY: brightness filter command could not be queued: %1")
-                .arg(QString::fromUtf8(mpv_error_string(result))));
-        }
-    }
-}
 void MainWindow::updateSeekButtonLabels() { if (!m_seekBackButton || !m_seekForwardButton) return; m_seekBackButton->setToolTip(QStringLiteral("Seek backward")); m_seekForwardButton->setToolTip(QStringLiteral("Seek forward")); }
 void MainWindow::adjustVideoZoom(double amount) { setPropertyDouble("video-zoom", std::clamp(getPropertyDouble("video-zoom") + amount, -2.0, 3.0)); }
 void MainWindow::resizeWindowForVideoAspect() {
@@ -4715,16 +4678,6 @@ void MainWindow::pumpMpvEvents() {
         }
 
         if (event->event_id == MPV_EVENT_COMMAND_REPLY &&
-            event->reply_userdata == kBrightnessBoostCommandId) {
-            if (event->error < 0) {
-                m_runtimeLogger->append(QStringLiteral("DISPLAY: mpv brightness filter rejected: %1")
-                    .arg(QString::fromUtf8(mpv_error_string(event->error))));
-            } else {
-                m_runtimeLogger->append(QStringLiteral("DISPLAY: mpv brightness filter accepted"));
-            }
-        }
-
-        if (event->event_id == MPV_EVENT_COMMAND_REPLY &&
             (event->reply_userdata == kEqualizerRemoveCommandId ||
              event->reply_userdata == kEqualizerAddCommandId)) {
             const bool adding = event->reply_userdata == kEqualizerAddCommandId;
@@ -4754,10 +4707,6 @@ void MainWindow::pumpMpvEvents() {
             }
         }
         if (event->event_id == MPV_EVENT_FILE_LOADED) {
-            // Reapply after every load because mpv may rebuild the video filter
-            // chain when a new file or decoder is selected.
-            m_brightnessBoostTimer.start(0);
-
             // Update the native window title from the file mpv actually loaded.
             // This is deliberately done on FILE_LOADED rather than only when
             // issuing loadfile, so the title stays correct for every loading
