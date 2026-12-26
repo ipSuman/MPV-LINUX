@@ -341,6 +341,7 @@ private:
     int m_saturation = 0;
     int m_brightness = 0;
     int m_contrast = 0;
+    int m_brightnessBoost = 100;
     int m_cropWidth = 1280;
     int m_cropHeight = 720;
     int m_cropXPercent = 500;
