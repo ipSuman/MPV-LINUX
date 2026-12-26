@@ -294,6 +294,7 @@ private:
     bool m_promptResumeNextLoad = false;
     QString m_pendingResumePath;
     qint64 m_lastPositionSaveMs = 0;
+    bool m_resumeSaveAfterSeek = false;
     qint64 m_lastHardwareCheckMs = 0;
     qint64 m_lastEscapePressMs = 0;
 
