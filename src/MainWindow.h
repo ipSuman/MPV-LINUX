@@ -171,6 +171,13 @@ private:
 
     mpv_handle* m_mpv = nullptr;
     QTimer m_uiTimer;
+    // Observed mpv properties keep the periodic UI update off the synchronous API.
+    double m_uiPosition = 0.0;
+    double m_uiDuration = 0.0;
+    double m_uiVolume = 60.0;
+    bool m_uiPaused = false;
+    bool m_uiMuted = false;
+    bool m_uiIdle = true;
     QWidget* m_rootWidget = nullptr;
     QWidget* m_videoWidget = nullptr;
     QWidget* m_audioModeWidget = nullptr;
