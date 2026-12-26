@@ -722,16 +722,19 @@ MainWindow::MainWindow(const QString& mediaPath, QWidget* parent)
         [this](const char* property, double value) { setPropertyDouble(property, value); },
         [this](int value) {
             if (!m_mpv) return;
-            const char* removeArgs[] = {"vf", "remove", "@rex_brightness", nullptr};
-            mpv_command_async(m_mpv, 0, removeArgs);
-            if (value > 100) {
-                // FFmpeg eq gamma > 1 brightens midtones; gamma < 1 darkens them.
-                const double gamma = static_cast<double>(value) / 100.0;
-                const QByteArray filter = QStringLiteral("@rex_brightness:lavfi=[eq=gamma=%1]")
-                    .arg(QString::number(gamma, 'f', 3)).toUtf8();
-                const char* addArgs[] = {"vf", "add", filter.constData(), nullptr};
-                mpv_command_async(m_mpv, 0, addArgs);
+            if (value <= 100) {
+                const char* removeArgs[] = {"vf", "remove", "@rex_brightness", nullptr};
+                mpv_command_async(m_mpv, 0, removeArgs);
+                return;
             }
+            // FFmpeg eq gamma > 1 brightens midtones; gamma < 1 darkens them.
+            const double gamma = static_cast<double>(value) / 100.0;
+            const QByteArray filter = QStringLiteral("@rex_brightness:lavfi=[eq=gamma=%1]")
+                .arg(QString::number(gamma, 'f', 3)).toUtf8();
+            // Adding an existing label replaces that filter, avoiding a remove/add
+            // pair and an unnecessary intermediate filter-chain rebuild per slider tick.
+            const char* addArgs[] = {"vf", "add", filter.constData(), nullptr};
+            mpv_command_async(m_mpv, 0, addArgs);
         }, this);
     connect(m_displayController, &DisplayController::logMessage,
             m_runtimeLogger, &RuntimeLogger::append);
