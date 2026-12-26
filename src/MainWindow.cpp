@@ -2908,7 +2908,8 @@ void MainWindow::setPropertyDouble(const char* name, double value) {
 }
 
 void MainWindow::applyBrightnessBoost() {
-    if (!m_mpv) return;
+    // Avoid submitting video filters while idle or for audio-only media.
+    if (!m_mpv || !m_hasVideoTrack) return;
 
     // FFmpeg's eq gamma is independent of mpv's VO brightness property.
     // 100% maps to gamma=1.0 (identity); 500% maps to gamma=3.0.
