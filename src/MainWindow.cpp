@@ -2142,6 +2142,17 @@ void MainWindow::showControlsDialog() {
     mouseFocusMode->setToolTip(QStringLiteral("Choose whether mouse actions on playback controls return keyboard focus to the video after 20 ms."));
     form->addRow(QStringLiteral("Mouse action focus"), mouseFocusMode);
 
+    auto* loggingButton = new QPushButton(
+        m_runtimeLogger && m_runtimeLogger->isEnabled() ? QStringLiteral("Logging: On") : QStringLiteral("Logging: Off"), &dialog);
+    loggingButton->setCheckable(true);
+    loggingButton->setChecked(m_runtimeLogger && m_runtimeLogger->isEnabled());
+    loggingButton->setToolTip(QStringLiteral("Enable or disable runtime log recording immediately. Existing logs are kept."));
+    connect(loggingButton, &QPushButton::toggled, &dialog, [this, loggingButton](bool checked) {
+        if (m_runtimeLogger) m_runtimeLogger->setEnabled(checked);
+        loggingButton->setText(checked ? QStringLiteral("Logging: On") : QStringLiteral("Logging: Off"));
+    });
+    form->addRow(QStringLiteral("Runtime logging"), loggingButton);
+
     auto* verboseLoggingButton = new QPushButton(
         m_verboseLogging ? QStringLiteral("Verbose logging: On") : QStringLiteral("Verbose logging: Off"),
         &dialog);

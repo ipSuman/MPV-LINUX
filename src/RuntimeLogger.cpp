@@ -6,6 +6,7 @@
 #include <QFile>
 #include <QStandardPaths>
 #include <QSysInfo>
+#include <QSettings>
 #include <QTextStream>
 #include <QStringConverter>
 #include <utility>
@@ -15,6 +16,8 @@ RuntimeLogger::RuntimeLogger(QObject* parent)
 }
 
 bool RuntimeLogger::initialize() {
+    QSettings settings(QStringLiteral("REX Player"), QStringLiteral("REX Player"));
+    m_enabled = settings.value(QStringLiteral("logging/enabled"), true).toBool();
     const QString base =
         QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
     if (base.isEmpty()) return false;
@@ -22,6 +25,12 @@ bool RuntimeLogger::initialize() {
     if (!QDir().mkpath(base)) return false;
 
     m_path = QDir(base).filePath(QStringLiteral("REX_Player_Runtime.log"));
+
+    m_flushTimer.setInterval(500);
+    m_flushTimer.setSingleShot(false);
+    QObject::connect(&m_flushTimer, &QTimer::timeout, this, &RuntimeLogger::flush);
+    m_flushTimer.start();
+    if (!m_enabled) return true;
 
     QFile file(m_path);
     if (!file.open(QIODevice::WriteOnly | QIODevice::Text)) {
@@ -39,10 +48,6 @@ bool RuntimeLogger::initialize() {
         << " | CPU: " << QSysInfo::currentCpuArchitecture() << "\n";
     out.flush();
 
-    m_flushTimer.setInterval(500);
-    m_flushTimer.setSingleShot(false);
-    QObject::connect(&m_flushTimer, &QTimer::timeout, this, &RuntimeLogger::flush);
-    m_flushTimer.start();
     return true;
 }
 
@@ -51,8 +56,16 @@ RuntimeLogger::~RuntimeLogger() {
     flush();
 }
 
+void RuntimeLogger::setEnabled(bool enabled) {
+    if (m_enabled == enabled) return;
+    if (!enabled) flush();
+    m_enabled = enabled;
+    QSettings settings(QStringLiteral("REX Player"), QStringLiteral("REX Player"));
+    settings.setValue(QStringLiteral("logging/enabled"), enabled);
+}
+
 void RuntimeLogger::append(const QString& message) {
-    if (m_path.isEmpty()) return;
+    if (!m_enabled || m_path.isEmpty()) return;
 
     m_pending.append(
         QDateTime::currentDateTime().toString(Qt::ISODateWithMs)
