@@ -2640,6 +2640,15 @@ bool MainWindow::initializeMpv() {
         showError(QStringLiteral("Could not initialize libmpv.")); return false;
     }
     m_runtimeLogger->append(QStringLiteral("initializeMpv: mpv_initialize succeeded"));
+    // Observe UI state asynchronously: synchronous get_property calls on the
+    // GUI thread can wait behind the decoder/core under load.
+    mpv_observe_property(m_mpv, 1, "time-pos", MPV_FORMAT_DOUBLE);
+    mpv_observe_property(m_mpv, 2, "duration", MPV_FORMAT_DOUBLE);
+    mpv_observe_property(m_mpv, 3, "pause", MPV_FORMAT_FLAG);
+    mpv_observe_property(m_mpv, 4, "mute", MPV_FORMAT_FLAG);
+    mpv_observe_property(m_mpv, 5, "volume", MPV_FORMAT_DOUBLE);
+    mpv_observe_property(m_mpv, 6, "hwdec-current", MPV_FORMAT_STRING);
+
     // Normal playback keeps mpv informational logging disabled because it can be
     // high-frequency. Verbose logging is an explicit opt-in from Controls.
     // Keep warnings/errors enabled during ordinary playback so rejected audio
@@ -3911,7 +3920,7 @@ void MainWindow::updatePlaybackInhibit(bool active) {
 
 void MainWindow::updateHardwareButton() {
     if (!m_hwButton || !m_mpv) return;
-    const QString current = getPropertyString("hwdec-current").trimmed().toLower();
+    const QString current = m_uiHardwareDecoder;
     if (m_lastHardwareDecoder == current) return;
     m_lastHardwareDecoder = current;
     const bool hardwareActive = !current.isEmpty() && current != QStringLiteral("no");
@@ -4211,6 +4220,11 @@ void MainWindow::showEqualizerDialog() {
     offsetSlider->setPageStep(20);
     offsetSlider->setValue(m_equalizerOffsetPercent);
     offsetSlider->setToolTip(QStringLiteral("Add/subtract the same gain on every band: 10% = 1 dB"));
+    offsetSlider->setStyleSheet(QStringLiteral(
+        "QSlider::groove:vertical{background:#555;width:6px;border-radius:3px;}"
+        "QSlider::sub-page:vertical{background:#f1c40f;border-radius:3px;}"
+        "QSlider::add-page:vertical{background:#444;border-radius:3px;}"
+        "QSlider::handle:vertical{background:#f1c40f;border:1px solid #c9a20a;height:14px;margin:0 -5px;border-radius:7px;}"));
     offsetSlider->setFixedWidth(30);
     offsetSlider->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Expanding);
     auto* offsetName = new QLabel(QStringLiteral("Offset"), &dialog);
@@ -4232,6 +4246,11 @@ void MainWindow::showEqualizerDialog() {
     masterSlider->setPageStep(20);
     masterSlider->setValue(m_equalizerCurvePercent);
     masterSlider->setToolTip(QStringLiteral("Scale all EQ bands proportionally: 0% to 200%"));
+    masterSlider->setStyleSheet(QStringLiteral(
+        "QSlider::groove:vertical{background:#555;width:6px;border-radius:3px;}"
+        "QSlider::sub-page:vertical{background:#f1c40f;border-radius:3px;}"
+        "QSlider::add-page:vertical{background:#444;border-radius:3px;}"
+        "QSlider::handle:vertical{background:#f1c40f;border:1px solid #c9a20a;height:14px;margin:0 -5px;border-radius:7px;}"));
     masterSlider->setFixedWidth(30);
     masterSlider->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Expanding);
     auto* masterName = new QLabel(QStringLiteral("Curve"), &dialog);
@@ -4333,12 +4352,17 @@ void MainWindow::showEqualizerDialog() {
     auto* powerValue = new QLabel(QStringLiteral("%1%").arg(m_powerBarPercent, 0, 'f', 0), &dialog);
     powerValue->setAlignment(Qt::AlignCenter);
     auto* powerSlider = new QSlider(Qt::Horizontal, &dialog);
-    powerSlider->setRange(100, 300);
+    powerSlider->setRange(100, 700);
     powerSlider->setSingleStep(5);
     powerSlider->setPageStep(25);
     powerSlider->setValue(static_cast<int>(std::lround(m_powerBarPercent)));
     powerSlider->setEnabled(m_powerBarEnabled);
-    powerSlider->setToolTip(QStringLiteral("Volume boost: 100% to 300%"));
+    powerSlider->setToolTip(QStringLiteral("Volume boost: 100% to 700%"));
+    powerSlider->setStyleSheet(QStringLiteral(
+        "QSlider::groove:horizontal{background:#555;height:6px;border-radius:3px;}"
+        "QSlider::sub-page:horizontal{background:#e53935;border-radius:3px;}"
+        "QSlider::add-page:horizontal{background:#444;border-radius:3px;}"
+        "QSlider::handle:horizontal{background:#e53935;border:1px solid #b71c1c;width:14px;margin:-5px 0;border-radius:7px;}"));
     layout->addWidget(powerValue);
     layout->addWidget(powerSlider);
     auto* stereoLabel = new QLabel(
@@ -4393,7 +4417,7 @@ void MainWindow::showEqualizerDialog() {
         applyEqualizer();
     });
     connect(powerSlider, &QSlider::valueChanged, &dialog, [this, powerValue](int value) {
-        m_powerBarPercent = std::clamp(static_cast<double>(value), 100.0, 300.0);
+        m_powerBarPercent = std::clamp(static_cast<double>(value), 100.0, 700.0);
         powerValue->setText(QStringLiteral("%1%").arg(value));
         if (m_powerBarEnabled) applyEqualizer();
     });
@@ -4604,12 +4628,43 @@ void MainWindow::pumpMpvEvents() {
         mpv_event* event = mpv_wait_event(m_mpv, 0);
         if (!event || event->event_id == MPV_EVENT_NONE) break;
 
+        if (event->event_id == MPV_EVENT_PROPERTY_CHANGE && event->data) {
+            const auto* property = static_cast<mpv_event_property*>(event->data);
+            if (property->data) {
+                switch (event->reply_userdata) {
+                case 1: if (property->format == MPV_FORMAT_DOUBLE) m_uiPosition = *static_cast<double*>(property->data); break;
+                case 2: if (property->format == MPV_FORMAT_DOUBLE) m_uiDuration = *static_cast<double*>(property->data); break;
+                case 3:
+                    if (property->format == MPV_FORMAT_FLAG) {
+                        const bool wasPaused = m_uiPaused;
+                        m_uiPaused = *static_cast<int*>(property->data) != 0;
+                        if (m_uiPaused && !wasPaused) saveCurrentPlaybackPosition();
+                    }
+                    break;
+                case 4: if (property->format == MPV_FORMAT_FLAG) m_uiMuted = *static_cast<int*>(property->data) != 0; break;
+                case 5: if (property->format == MPV_FORMAT_DOUBLE) m_uiVolume = *static_cast<double*>(property->data); break;
+                case 6:
+                    if (property->format == MPV_FORMAT_STRING) {
+                        const char* value = *static_cast<char**>(property->data);
+                        m_uiHardwareDecoder = QString::fromUtf8(value ? value : "").trimmed().toLower();
+                        updateHardwareButton();
+                    }
+                    break;
+                default: break;
+                }
+            }
+        }
+        if (event->event_id == MPV_EVENT_SEEK) m_resumeSaveAfterSeek = true;
+        if (event->event_id == MPV_EVENT_PLAYBACK_RESTART && m_resumeSaveAfterSeek) {
+            m_resumeSaveAfterSeek = false;
+            saveCurrentPlaybackPosition();
+        }
         const bool importantEvent =
             event->event_id == MPV_EVENT_START_FILE ||
             event->event_id == MPV_EVENT_FILE_LOADED ||
             event->event_id == MPV_EVENT_END_FILE ||
             event->event_id == MPV_EVENT_SHUTDOWN;
-        if (m_verboseLogging || importantEvent) {
+        if ((m_verboseLogging && event->event_id != MPV_EVENT_PROPERTY_CHANGE) || importantEvent) {
             m_runtimeLogger->append(
                 QStringLiteral("MPV_EVENT: %1 (%2)")
                     .arg(mpvEventName(event->event_id))
@@ -4800,10 +4855,9 @@ void MainWindow::pumpMpvEvents() {
 
 void MainWindow::updatePlaybackUi() {
     if (!m_mpv) return;
-    const double pos = getPropertyDouble("time-pos");
-    const double duration = getPropertyDouble("duration");
-    int paused = 0;
-    if (mpv_get_property(m_mpv, "pause", MPV_FORMAT_FLAG, &paused) < 0) paused = 0;
+    const double pos = m_uiPosition;
+    const double duration = m_uiDuration;
+    const bool paused = m_uiPaused;
     if (!m_seeking) m_seekSlider->setValue(duration > 0 ? static_cast<int>(std::clamp(pos / duration, 0.0, 1.0) * 1000.0) : 0);
     const double remaining = std::max(0.0, duration - pos);
     const QString rightTime = m_showRemainingTime ? QStringLiteral("- %1").arg(formatTime(remaining)) : formatTime(duration);
@@ -4813,29 +4867,21 @@ void MainWindow::updatePlaybackUi() {
         m_audioClockLabel->setText(QStringLiteral("%1 / %2").arg(currentText, formatTime(duration)));
     m_currentTimeLabel->setText(currentText);
     m_progressTimeLabel->setText(rightTime);
-    updateAudioModeInfo();
     m_timeLabel->setVisible(!m_timerBesideProgress && !m_audioModeActive);
     // The elapsed-time clock at the lower-left is intentionally hidden in Audio Mode.
     m_currentTimeLabel->setVisible(m_timerBesideProgress && !m_audioModeActive);
     m_progressTimeLabel->setVisible(m_timerBesideProgress && !m_audioModeActive);
     updatePlayButton(paused != 0);
-    int muted = 0;
-    if (mpv_get_property(m_mpv, "mute", MPV_FORMAT_FLAG, &muted) < 0) muted = 0;
+    const bool muted = m_uiMuted;
     updateVolumeMuteButton(muted != 0);
-    const int volume = static_cast<int>(std::clamp(getPropertyDouble("volume"), 0.0, 100.0));
+    const int volume = static_cast<int>(std::clamp(m_uiVolume, 0.0, 100.0));
     if (m_audioModeVolumeSlider && m_audioModeVolumeSlider->value() != volume) {
         const bool wasBlocked = m_audioModeVolumeSlider->blockSignals(true);
         m_audioModeVolumeSlider->setValue(volume);
         m_audioModeVolumeSlider->blockSignals(wasBlocked);
     }
 
-    // hwdec-current is a synchronous libmpv query. It changes rarely, so do
-    // not poll it on every UI tick during normal playback.
-    const qint64 now = QDateTime::currentMSecsSinceEpoch();
-    if (now - m_lastHardwareCheckMs >= 2000) {
-        m_lastHardwareCheckMs = now;
-        updateHardwareButton();
-    }
+    // Decoder status is delivered through mpv's asynchronous property events.
 
     QString currentPath;
     // The path is only needed while resolving a pending resume entry. Avoid
@@ -4843,7 +4889,7 @@ void MainWindow::updatePlaybackUi() {
     if (!m_pendingResumePath.isEmpty()) currentPath = getPropertyString("path");
     updatePlaybackInhibit(paused == 0 && (duration > 0.0 || !currentPath.isEmpty()));
     if (!currentPath.isEmpty() && m_pendingResumePath == currentPath &&
-        (QDateTime::currentMSecsSinceEpoch() - m_lastPositionSaveMs) >= 1000) {
+        (QDateTime::currentMSecsSinceEpoch() - m_lastPositionSaveMs) >= 15000) {
         saveCurrentPlaybackPosition();
         m_lastPositionSaveMs = QDateTime::currentMSecsSinceEpoch();
     }
