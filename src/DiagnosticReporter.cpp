@@ -148,6 +148,26 @@ void DiagnosticReporter::saveReport() {
     writeDouble("video-pan-y", "Video pan Y");
     writeString("pause", "Paused");
 
+    out << "\nPlayback performance snapshot\n-----------------------------\n";
+    // Availability depends on mpv version, output driver and playback state.
+    writeInt64("decoder-frame-drop-count", "Decoder dropped frames");
+    writeInt64("frame-drop-count", "Output dropped frames");
+    writeInt64("mistimed-frame-count", "Mistimed frames");
+    writeInt64("vo-delayed-frame-count", "Delayed output frames");
+    writeDouble("estimated-vf-fps", "Estimated video FPS");
+    writeDouble("display-fps", "Display FPS");
+    writeDouble("avsync", "A/V sync difference (s)");
+    writeDouble("audio-pts", "Audio PTS (s)");
+    writeDouble("demuxer-cache-duration", "Demuxer cache duration (s)");
+    writeInt64("demuxer-cache-state/fw-bytes", "Forward cache bytes");
+    writeDouble("cache-buffering-state", "Cache buffering (%)");
+    writeDouble("audio-delay", "Audio delay setting (s)");
+    writeDouble("video-params/sig-peak", "Video signal peak");
+    writeString("current-ao", "Current audio output");
+    writeString("paused-for-cache", "Paused for cache");
+    writeString("core-idle", "Core idle");
+    writeString("audio-device", "Audio device");
+
     out << "\nTracks\n------\n";
     mpv_node tracks{};
     if (m_mpv && mpv_get_property(m_mpv, "track-list", MPV_FORMAT_NODE, &tracks) >= 0 &&
