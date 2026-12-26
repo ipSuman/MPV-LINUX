@@ -2916,7 +2916,7 @@ void MainWindow::applyBrightnessBoost() {
     // value or runtime state of the regular Brightness slider.
     const int boost = std::clamp(m_brightnessBoost, 100, 500);
     const double gamma = 1.0 + (boost - 100) / 200.0;
-    const QString filter = QStringLiteral("@rex-brightness:lavfi=[eq=gamma=%1:gamma_weight=1.0]")
+    const QString filter = QStringLiteral("@rex-brightness:lavfi=[eq=gamma=%1:gamma_weight=0.85]")
         .arg(gamma, 0, 'f', 3);
     const QByteArray encoded = filter.toUtf8();
     const char* args[] = {"vf", "add", encoded.constData(), nullptr};
