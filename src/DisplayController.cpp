@@ -29,7 +29,10 @@ DisplayController::DisplayController(
       m_contrast(contrast),
       m_brightnessBoost(brightnessBoost),
       m_setProperty(setProperty),
-      m_setBrightnessBoost(setBrightnessBoost) {}
+      m_setBrightnessBoost(setBrightnessBoost) {
+    if (m_brightnessBoost && m_setBrightnessBoost)
+        m_setBrightnessBoost(std::clamp(*m_brightnessBoost, 100, 500));
+}
 
 void DisplayController::showDialog() {
     if (!m_parentWidget || !m_saturation || !m_brightness || !m_contrast || !m_brightnessBoost) return;
@@ -117,8 +120,6 @@ void DisplayController::showDialog() {
         settings.sync();
         emit logMessage(QStringLiteral("DISPLAY: brightness boost=%1%").arg(value));
     });
-    if (m_setBrightnessBoost) m_setBrightnessBoost(currentBrightnessBoost);
-
     layout->addLayout(form);
 
     auto* note = new QLabel(
