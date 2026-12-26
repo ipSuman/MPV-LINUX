@@ -2640,6 +2640,14 @@ bool MainWindow::initializeMpv() {
         showError(QStringLiteral("Could not initialize libmpv.")); return false;
     }
     m_runtimeLogger->append(QStringLiteral("initializeMpv: mpv_initialize succeeded"));
+    // Observe UI state asynchronously: synchronous get_property calls on the
+    // GUI thread can wait behind the decoder/core under load.
+    mpv_observe_property(m_mpv, 1, "time-pos", MPV_FORMAT_DOUBLE);
+    mpv_observe_property(m_mpv, 2, "duration", MPV_FORMAT_DOUBLE);
+    mpv_observe_property(m_mpv, 3, "pause", MPV_FORMAT_FLAG);
+    mpv_observe_property(m_mpv, 4, "mute", MPV_FORMAT_FLAG);
+    mpv_observe_property(m_mpv, 5, "volume", MPV_FORMAT_DOUBLE);
+
     // Normal playback keeps mpv informational logging disabled because it can be
     // high-frequency. Verbose logging is an explicit opt-in from Controls.
     // Keep warnings/errors enabled during ordinary playback so rejected audio
@@ -4604,6 +4612,19 @@ void MainWindow::pumpMpvEvents() {
         mpv_event* event = mpv_wait_event(m_mpv, 0);
         if (!event || event->event_id == MPV_EVENT_NONE) break;
 
+        if (event->event_id == MPV_EVENT_PROPERTY_CHANGE && event->data) {
+            const auto* property = static_cast<mpv_event_property*>(event->data);
+            if (property->data) {
+                switch (event->reply_userdata) {
+                case 1: if (property->format == MPV_FORMAT_DOUBLE) m_uiPosition = *static_cast<double*>(property->data); break;
+                case 2: if (property->format == MPV_FORMAT_DOUBLE) m_uiDuration = *static_cast<double*>(property->data); break;
+                case 3: if (property->format == MPV_FORMAT_FLAG) m_uiPaused = *static_cast<int*>(property->data) != 0; break;
+                case 4: if (property->format == MPV_FORMAT_FLAG) m_uiMuted = *static_cast<int*>(property->data) != 0; break;
+                case 5: if (property->format == MPV_FORMAT_DOUBLE) m_uiVolume = *static_cast<double*>(property->data); break;
+                default: break;
+                }
+            }
+        }
         const bool importantEvent =
             event->event_id == MPV_EVENT_START_FILE ||
             event->event_id == MPV_EVENT_FILE_LOADED ||
@@ -4800,10 +4821,9 @@ void MainWindow::pumpMpvEvents() {
 
 void MainWindow::updatePlaybackUi() {
     if (!m_mpv) return;
-    const double pos = getPropertyDouble("time-pos");
-    const double duration = getPropertyDouble("duration");
-    int paused = 0;
-    if (mpv_get_property(m_mpv, "pause", MPV_FORMAT_FLAG, &paused) < 0) paused = 0;
+    const double pos = m_uiPosition;
+    const double duration = m_uiDuration;
+    const bool paused = m_uiPaused;
     if (!m_seeking) m_seekSlider->setValue(duration > 0 ? static_cast<int>(std::clamp(pos / duration, 0.0, 1.0) * 1000.0) : 0);
     const double remaining = std::max(0.0, duration - pos);
     const QString rightTime = m_showRemainingTime ? QStringLiteral("- %1").arg(formatTime(remaining)) : formatTime(duration);
@@ -4813,16 +4833,14 @@ void MainWindow::updatePlaybackUi() {
         m_audioClockLabel->setText(QStringLiteral("%1 / %2").arg(currentText, formatTime(duration)));
     m_currentTimeLabel->setText(currentText);
     m_progressTimeLabel->setText(rightTime);
-    updateAudioModeInfo();
     m_timeLabel->setVisible(!m_timerBesideProgress && !m_audioModeActive);
     // The elapsed-time clock at the lower-left is intentionally hidden in Audio Mode.
     m_currentTimeLabel->setVisible(m_timerBesideProgress && !m_audioModeActive);
     m_progressTimeLabel->setVisible(m_timerBesideProgress && !m_audioModeActive);
     updatePlayButton(paused != 0);
-    int muted = 0;
-    if (mpv_get_property(m_mpv, "mute", MPV_FORMAT_FLAG, &muted) < 0) muted = 0;
+    const bool muted = m_uiMuted;
     updateVolumeMuteButton(muted != 0);
-    const int volume = static_cast<int>(std::clamp(getPropertyDouble("volume"), 0.0, 100.0));
+    const int volume = static_cast<int>(std::clamp(m_uiVolume, 0.0, 100.0));
     if (m_audioModeVolumeSlider && m_audioModeVolumeSlider->value() != volume) {
         const bool wasBlocked = m_audioModeVolumeSlider->blockSignals(true);
         m_audioModeVolumeSlider->setValue(volume);
@@ -4832,7 +4850,7 @@ void MainWindow::updatePlaybackUi() {
     // hwdec-current is a synchronous libmpv query. It changes rarely, so do
     // not poll it on every UI tick during normal playback.
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
-    if (now - m_lastHardwareCheckMs >= 2000) {
+    if (now - m_lastHardwareCheckMs >= 5000) {
         m_lastHardwareCheckMs = now;
         updateHardwareButton();
     }
@@ -4843,7 +4861,7 @@ void MainWindow::updatePlaybackUi() {
     if (!m_pendingResumePath.isEmpty()) currentPath = getPropertyString("path");
     updatePlaybackInhibit(paused == 0 && (duration > 0.0 || !currentPath.isEmpty()));
     if (!currentPath.isEmpty() && m_pendingResumePath == currentPath &&
-        (QDateTime::currentMSecsSinceEpoch() - m_lastPositionSaveMs) >= 1000) {
+        (QDateTime::currentMSecsSinceEpoch() - m_lastPositionSaveMs) >= 15000) {
         saveCurrentPlaybackPosition();
         m_lastPositionSaveMs = QDateTime::currentMSecsSinceEpoch();
     }
