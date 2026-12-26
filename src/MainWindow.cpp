@@ -4618,19 +4618,30 @@ void MainWindow::pumpMpvEvents() {
                 switch (event->reply_userdata) {
                 case 1: if (property->format == MPV_FORMAT_DOUBLE) m_uiPosition = *static_cast<double*>(property->data); break;
                 case 2: if (property->format == MPV_FORMAT_DOUBLE) m_uiDuration = *static_cast<double*>(property->data); break;
-                case 3: if (property->format == MPV_FORMAT_FLAG) m_uiPaused = *static_cast<int*>(property->data) != 0; break;
+                case 3:
+                    if (property->format == MPV_FORMAT_FLAG) {
+                        const bool wasPaused = m_uiPaused;
+                        m_uiPaused = *static_cast<int*>(property->data) != 0;
+                        if (m_uiPaused && !wasPaused) saveCurrentPlaybackPosition();
+                    }
+                    break;
                 case 4: if (property->format == MPV_FORMAT_FLAG) m_uiMuted = *static_cast<int*>(property->data) != 0; break;
                 case 5: if (property->format == MPV_FORMAT_DOUBLE) m_uiVolume = *static_cast<double*>(property->data); break;
                 default: break;
                 }
             }
         }
+        if (event->event_id == MPV_EVENT_SEEK) m_resumeSaveAfterSeek = true;
+        if (event->event_id == MPV_EVENT_PLAYBACK_RESTART && m_resumeSaveAfterSeek) {
+            m_resumeSaveAfterSeek = false;
+            saveCurrentPlaybackPosition();
+        }
         const bool importantEvent =
             event->event_id == MPV_EVENT_START_FILE ||
             event->event_id == MPV_EVENT_FILE_LOADED ||
             event->event_id == MPV_EVENT_END_FILE ||
             event->event_id == MPV_EVENT_SHUTDOWN;
-        if (m_verboseLogging || importantEvent) {
+        if ((m_verboseLogging && event->event_id != MPV_EVENT_PROPERTY_CHANGE) || importantEvent) {
             m_runtimeLogger->append(
                 QStringLiteral("MPV_EVENT: %1 (%2)")
                     .arg(mpvEventName(event->event_id))
