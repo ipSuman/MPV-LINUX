@@ -130,7 +130,6 @@ private:
     double getPropertyDouble(const char* name) const;
     QString getPropertyString(const char* name) const;
     void setPropertyDouble(const char* name, double value);
-    void applyBrightnessBoost();
     void updateHardwareButton();
     void updatePlayButton(bool paused);
     void updateVolumeMuteButton(bool muted);
@@ -172,7 +171,6 @@ private:
 
     mpv_handle* m_mpv = nullptr;
     QTimer m_uiTimer;
-    QTimer m_brightnessBoostTimer;
     // Observed mpv properties keep the periodic UI update off the synchronous API.
     double m_uiPosition = 0.0;
     double m_uiDuration = 0.0;
@@ -343,7 +341,7 @@ private:
     int m_saturation = 0;
     int m_brightness = 0;
     int m_contrast = 0;
-    int m_brightnessBoost = 100;
+    int m_gamma = 0;
     int m_cropWidth = 1280;
     int m_cropHeight = 720;
     int m_cropXPercent = 500;
